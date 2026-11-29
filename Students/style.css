@@ -930,3 +930,46 @@ th {
         font-size: 55px;
     }
 }
+/* ========================================
+   MODULE MANAGEMENT
+======================================== */
+
+#module-dialog {
+    width: min(480px, 94vw);
+    padding: 25px;
+    background: var(--white);
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+
+#module-dialog .section-heading {
+    margin-bottom: 25px;
+}
+
+#module-dialog input[type="color"] {
+    width: 65px;
+    height: 40px;
+    padding: 4px;
+    cursor: pointer;
+}
+
+#module-dialog input[readonly] {
+    background: #eeeeee;
+    color: var(--muted);
+}
+
+.module-card .section-heading {
+    margin-bottom: 10px;
+}
+
+.module-card .section-heading h3 {
+    margin: 0;
+}
+
+.module-card .task-actions {
+    flex-shrink: 0;
+}
+
+.module-card .icon-button:hover {
+    background: #eeeeee;
+}

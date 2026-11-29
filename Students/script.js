@@ -1,6 +1,6 @@
-
+﻿
 /* ==========================================
-   JUST IN TIME — BLACKBOARD PROTOTYPE
+   JUST IN TIME â€” BLACKBOARD PROTOTYPE
    STUDENT + PROFESSOR WORKSPACES
 ========================================== */
 
@@ -10,23 +10,7 @@
    1. MODULES AND ACADEMIC DATA
 ========================================== */
 
-const modules = [
-    {
-        id: "COM136",
-        name: "Software Development I",
-        color: "#20bfd0"
-    },
-    {
-        id: "COM178",
-        name: "Systems Analysis and Design",
-        color: "#bd70d1"
-    },
-    {
-        id: "COM121",
-        name: "Mathematics for Computing",
-        color: "#e99338"
-    }
-];
+
 
 const $ = id => document.getElementById(id);
 
@@ -83,199 +67,17 @@ function checklist(items) {
     }));
 }
 
-const academicData = [
 
-    // SOFTWARE DEVELOPMENT
-
-    makeTask({
-        id: "sd1",
-        module: "COM136",
-        title: "Test 1",
-        type: "Test",
-        maxMarks: 30,
-        weight: 30,
-        grade: 30,
-        actualHours: 10,
-        progress: 100,
-        status: "Completed",
-        notes: "Studied 5 hours per day for 2 days."
-    }),
-
-    makeTask({
-        id: "sd2",
-        module: "COM136",
-        title: "Test 2",
-        type: "Test",
-        maxMarks: 30,
-        weight: 30,
-        grade: 29,
-        actualHours: 10,
-        progress: 100,
-        status: "Completed",
-        notes: "Studied 5 hours per day for 2 days."
-    }),
-
-    makeTask({
-        id: "sd3",
-        module: "COM136",
-        title: "Smart Campus Parking Management System",
-        type: "Assignment",
-        deadline: "2026-12-03",
-        maxMarks: 40,
-        weight: 40,
-        estimatedHours: 12,
-        difficulty: "Hard",
-        priority: "High",
-        notes: "Java programming assignment. Workload estimate is provisional.",
-        subtasks: checklist([
-            "Review assignment requirements",
-            "Plan program structure",
-            "Implement Java functionality",
-            "Validate user input",
-            "Test and debug the program",
-            "Final review"
-        ])
-    }),
-
-    // SYSTEMS ANALYSIS AND DESIGN
-
-    makeTask({
-        id: "sa1",
-        module: "COM178",
-        title: "Test 1",
-        type: "Test",
-        maxMarks: 100,
-        weight: 30,
-        grade: 88,
-        actualHours: 4,
-        progress: 100,
-        status: "Completed"
-    }),
-
-    makeTask({
-        id: "sa2",
-        module: "COM178",
-        title: "Test 2",
-        type: "Test",
-        deadline: "2026-11-30",
-        maxMarks: 100,
-        weight: 30,
-        estimatedHours: 4,
-        priority: "High",
-        subtasks: checklist([
-            "Review lecture materials",
-            "Revise key concepts",
-            "Complete practice questions",
-            "Final revision"
-        ])
-    }),
-
-    makeTask({
-        id: "sa3",
-        module: "COM178",
-        title: "Group Assignment",
-        type: "Group assignment",
-        deadline: "2026-12-11",
-        deadlineUnconfirmed: true,
-        maxMarks: 100,
-        weight: 40,
-        estimatedHours: 10,
-        difficulty: "Hard",
-        priority: "High",
-        notes: "Provisional deadline. Confirm submission date.",
-        subtasks: checklist([
-            "Review project requirements",
-            "Allocate group responsibilities",
-            "Complete individual responsibilities",
-            "Review group work",
-            "Prepare final submission"
-        ])
-    }),
-
-    // MATHEMATICS FOR COMPUTING
-
-    makeTask({
-        id: "ma1",
-        module: "COM121",
-        title: "Class Test 1",
-        type: "Test",
-        maxMarks: 20,
-        weight: 20,
-        grade: 18,
-        actualHours: 2,
-        progress: 100,
-        status: "Completed"
-    }),
-
-    makeTask({
-        id: "ma2",
-        module: "COM121",
-        title: "Class Test 2",
-        type: "Test",
-        maxMarks: 20,
-        weight: 20,
-        grade: 20,
-        actualHours: 2,
-        progress: 100,
-        status: "Completed"
-    }),
-
-    makeTask({
-        id: "ma3",
-        module: "COM121",
-        title: "Class Test 3",
-        type: "Test",
-        maxMarks: 20,
-        weight: 20,
-        grade: 20,
-        actualHours: 2,
-        progress: 100,
-        status: "Completed"
-    }),
-
-    makeTask({
-        id: "ma4",
-        module: "COM121",
-        title: "Class Test 4",
-        type: "Test",
-        deadline: "2026-11-25",
-        maxMarks: 20,
-        weight: 20,
-        estimatedHours: 2,
-        priority: "High",
-        subtasks: checklist([
-            "Review test topics",
-            "Practise relevant questions",
-            "Complete final revision"
-        ])
-    }),
-
-    makeTask({
-        id: "ma5",
-        module: "COM121",
-        title: "Class Test 5",
-        type: "Test",
-        deadline: "2026-12-09",
-        maxMarks: 20,
-        weight: 20,
-        estimatedHours: 2,
-        priority: "Medium",
-        subtasks: checklist([
-            "Review test topics",
-            "Complete practice questions",
-            "Complete final revision"
-        ])
-    })
-];
 
 /* ==========================================
    2. APPLICATION STATE
 ========================================== */
 
-const STORAGE_KEY = "jit-blackboard-complete-v3";
+const STORAGE_KEY = "jit-student-empty-v1";
 
 const defaultState = {
-    tasks: academicData,
+    modules: [],
+    tasks: [],
     sessions: [],
     studyLogs: [],
     projects: [],
@@ -346,57 +148,7 @@ function saveState() {
     }
 }
 
-/* Correct existing saved Test 1 data. */
 
-function migrateAcademicData() {
-    const matches = state.tasks.filter(task =>
-        task.id === "sd1" ||
-        task.id === "com136-test1"
-    );
-
-    if (matches.length) {
-        Object.assign(matches[0], {
-            id: "sd1",
-            module: "COM136",
-            maxMarks: 30,
-            weight: 30,
-            grade: 30,
-            actualHours: 10,
-            progress: 100,
-            status: "Completed"
-        });
-
-        const duplicates = new Set(matches.slice(1));
-
-        state.tasks = state.tasks.filter(
-            task => !duplicates.has(task)
-        );
-    } else {
-        state.tasks.unshift(clone(academicData[0]));
-    }
-
-    state.sessions.forEach(session => {
-        if (session.taskId === "com136-test1") {
-            session.taskId = "sd1";
-        }
-    });
-
-    state.studyLogs.forEach(log => {
-        if (log.taskId === "com136-test1") {
-            log.taskId = "sd1";
-        }
-    });
-
-    state.tasks.forEach(task => {
-        if (task.dependency === "com136-test1") {
-            task.dependency = "sd1";
-        }
-    });
-
-    saveState();
-}
-
-migrateAcademicData();
 
 /* ==========================================
    3. GENERAL UTILITIES
@@ -427,7 +179,7 @@ function getTask(id) {
 }
 
 function getModule(id) {
-    return modules.find(module => module.id === id) || {
+    return state.modules.find(module => module.id === id) || {
         id: "Personal",
         name: "Personal tasks",
         color: "#888888"
@@ -545,7 +297,7 @@ function moduleOptions(selected = "", includeAll = false) {
             ? '<option value="all">All modules</option>'
             : ""}
 
-        ${modules.map(module => `
+        ${state.modules.map(module => `
             <option value="${module.id}"
                 ${selected === module.id ? "selected" : ""}>
                 ${escapeHTML(module.name)}
@@ -980,7 +732,7 @@ function taskCard(task, details = false) {
 
                 <div class="task-module">
                     ${escapeHTML(module.id)}
-                    · ${escapeHTML(module.name)}
+                    Â· ${escapeHTML(module.name)}
                 </div>
 
                 <h3>${escapeHTML(task.title)}</h3>
@@ -1143,13 +895,12 @@ function renderOverview() {
                 </div>
 
                 <div class="stats-grid">
-                    ${statCard(
-                        "Average assessment grade",
-                        stats.average === null
-                            ? "—"
-                            : stats.average.toFixed(2) + "%",
-                        "Average across graded assessments"
-                    )}
+                ${statCard("Average assessment grade",
+                    stats.average === null
+                    ? "0%"
+                    : stats.average.toFixed(2) + "%",
+                    "Average across graded assessments"
+                )}
 
                     ${statCard(
                         "Recorded study time",
@@ -1172,9 +923,20 @@ function renderOverview() {
                 </div>
 
                 <div class="section">
-                    <h2>Your modules</h2>
+                    <div class="section-heading">
+    <h2>Your modules</h2>
 
-                    ${modules.map(module => {
+    <button class="secondary-button"
+        onclick="openModuleDialog()">
+        + Add module
+    </button>
+</div>
+
+${state.modules.length === 0
+    ? emptyState("No modules added yet.")
+    : ""}
+
+                    ${state.modules.map(module => {
                         const data = moduleStatistics(module.id);
 
                         return `
@@ -1185,13 +947,29 @@ function renderOverview() {
                                     ${module.id}
                                 </div>
 
-                                <h3>${escapeHTML(module.name)}</h3>
+                                <div class="section-heading">
+    <h3>${escapeHTML(module.name)}</h3>
+
+    <div class="task-actions">
+        <button class="icon-button"
+            title="Edit module"
+            onclick="openModuleDialog('${module.id}')">
+            <i data-lucide="pencil"></i>
+        </button>
+
+        <button class="icon-button"
+            title="Delete module"
+            onclick="deleteModule('${module.id}')">
+            <i data-lucide="trash-2"></i>
+        </button>
+    </div>
+</div>
 
                                 <div class="task-meta">
                                     <span>
                                         Current grade:
                                         ${data.average === null
-                                            ? "—"
+                                            ? "0"
                                             : data.average.toFixed(2) + "%"}
                                     </span>
 
@@ -1251,7 +1029,7 @@ function renderOverview() {
 
                             <p class="small muted">
                                 ${session.start}
-                                · ${session.minutes} minutes
+                                Â· ${session.minutes} minutes
                             </p>
 
                             <button class="secondary-button"
@@ -1488,7 +1266,7 @@ function openTaskDialog(id = "") {
         ).map(item => `
             <option value="${item.id}">
                 ${escapeHTML(getModule(item.module).id)}
-                · ${escapeHTML(item.title)}
+                Â· ${escapeHTML(item.title)}
             </option>
         `).join("")}
     `;
@@ -1978,7 +1756,7 @@ function renderPlanner() {
                                             style="border-left-color:${module.color}">
 
                                             <div class="session-time">
-                                                ${session.start} –
+                                                ${session.start} â€“
                                                 ${minutesToTime(
                                                     timeToMinutes(session.start) +
                                                     session.minutes
@@ -1991,8 +1769,8 @@ function renderPlanner() {
 
                                             <p class="small muted">
                                                 ${module.id}
-                                                · ${session.minutes} minutes
-                                                · ${session.completed
+                                                Â· ${session.minutes} minutes
+                                                Â· ${session.completed
                                                     ? "Completed"
                                                     : isMissed(session)
                                                         ? "Missed"
@@ -2086,8 +1864,8 @@ function renderPlanner() {
                             ? state.timetable.map(item => `
                                 <p class="small">
                                     ${escapeHTML(item.title)}
-                                    · ${dayNames[item.day]}
-                                    · ${item.start}–${item.end}
+                                    Â· ${dayNames[item.day]}
+                                    Â· ${item.start}â€“${item.end}
                                 </p>
                             `).join("")
                             : emptyState("No timetable added.")}
@@ -2251,7 +2029,7 @@ function renderFocus() {
                         ${pendingTasks().map(task => `
                             <option value="${task.id}">
                                 ${getModule(task.module).id}
-                                · ${escapeHTML(task.title)}
+                                Â· ${escapeHTML(task.title)}
                             </option>
                         `).join("")}
                     </select>
@@ -2343,8 +2121,8 @@ function renderFocus() {
                     ? [...state.studyLogs].reverse().map(log => `
                         <p>
                             ${escapeHTML(log.title)}
-                            · ${log.minutes} minutes
-                            · ${formatDate(log.date)}
+                            Â· ${log.minutes} minutes
+                            Â· ${formatDate(log.date)}
                         </p>
                     `).join("")
                     : emptyState("No recorded focus sessions.")}
@@ -2515,7 +2293,7 @@ function renderAnalytics() {
                 ${statCard(
                     "Average assessment grade",
                     stats.average === null
-                        ? "—"
+                        ? "0"
                         : stats.average.toFixed(2) + "%"
                 )}
 
@@ -2538,7 +2316,7 @@ function renderAnalytics() {
             <div class="section panel">
                 <h3>Module performance</h3>
 
-                ${modules.map(module => {
+                ${state.modules.map(module => {
                     const data = moduleStatistics(module.id);
 
                     return `
@@ -2550,7 +2328,7 @@ function renderAnalytics() {
 
                                 <strong>
                                     ${data.average === null
-                                        ? "—"
+                                        ? "0"
                                         : data.average.toFixed(2) + "%"}
                                 </strong>
                             </div>
@@ -2565,7 +2343,7 @@ function renderAnalytics() {
                             <p class="small muted">
                                 ${data.secured.toFixed(1)}%
                                 secured towards final grade
-                                · ${data.hours.toFixed(1)}h studied
+                                Â· ${data.hours.toFixed(1)}h studied
                             </p>
                         </div>
                     `;
@@ -2575,7 +2353,7 @@ function renderAnalytics() {
             <div class="panel">
                 <h3>Study time by module</h3>
 
-                ${modules.map(module => {
+                ${state.modules.map(module => {
                     const data = moduleStatistics(module.id);
 
                     return `
@@ -2615,7 +2393,7 @@ function renderAnalytics() {
                             <div class="chart-label">
                                 <span>
                                     ${module.id}
-                                    · ${escapeHTML(task.title)}
+                                    Â· ${escapeHTML(task.title)}
                                 </span>
 
                                 <strong>
@@ -2659,13 +2437,13 @@ function renderAnalytics() {
                                     <td>${escapeHTML(task.title)}</td>
 
                                     <td>
-                                        ${task.grade ?? "—"}
-                                        / ${task.maxMarks || "—"}
+                                        ${task.grade ?? "0"}
+                                        / ${task.maxMarks || "0"}
                                     </td>
 
                                     <td>
                                         ${gradePercentage(task) === null
-                                            ? "—"
+                                            ? "0"
                                             : gradePercentage(task).toFixed(2) + "%"}
                                     </td>
 
@@ -2673,7 +2451,7 @@ function renderAnalytics() {
 
                                     <td>
                                         ${task.estimatedHours === null
-                                            ? "—"
+                                            ? "0"
                                             : task.estimatedHours + "h"}
                                     </td>
 
@@ -2706,7 +2484,7 @@ function renderAnalytics() {
             <div class="panel">
                 <h3>Personalized study recommendations</h3>
 
-                ${modules.map(module => {
+                ${state.modules.map(module => {
                     const data = moduleStatistics(module.id);
 
                     const tests = gradedTasks().filter(
@@ -2797,7 +2575,7 @@ function renderGroups() {
 
                                 <p class="small muted">
                                     ${project.members.length} members
-                                    · ${progress}% complete
+                                    Â· ${progress}% complete
                                 </p>
 
                                 ${progressBar(progress, "#bd70d1")}
@@ -2808,10 +2586,10 @@ function renderGroups() {
                                     ${project.members.map(member => `
                                         <p>
                                             ${escapeHTML(member)}
-                                            · ${project.tasks.filter(
+                                            Â· ${project.tasks.filter(
                                                 task => task.member === member
                                             ).length} assigned
-                                            · ${project.tasks.filter(
+                                            Â· ${project.tasks.filter(
                                                 task =>
                                                     task.member === member &&
                                                     task.completed
@@ -2837,7 +2615,7 @@ function renderGroups() {
                                                 )">
 
                                             ${escapeHTML(task.title)}
-                                            — ${escapeHTML(task.member)}
+                                            â€” ${escapeHTML(task.member)}
                                         </label>
                                     `).join("")}
 
@@ -3003,8 +2781,8 @@ function renderStaff() {
 
                             <p class="small muted">
                                 ${escapeHTML(task.type)}
-                                · ${task.hours} hours
-                                · Due ${formatDate(task.deadline)}
+                                Â· ${task.hours} hours
+                                Â· Due ${formatDate(task.deadline)}
                             </p>
                         </div>
                     `).join("")
@@ -3091,7 +2869,7 @@ function renderNotifications() {
         if (risk.className === "danger") {
             notifications.push(
                 getModule(task.module).id +
-                " · " + task.title +
+                " Â· " + task.title +
                 ": " + risk.text + "."
             );
         }
@@ -3283,7 +3061,7 @@ function renderSettings() {
 
                             <p class="small muted">
                                 ${dayNames[item.day]}
-                                · ${item.start}–${item.end}
+                                Â· ${item.start}â€“${item.end}
                             </p>
 
                             <button class="secondary-button"
@@ -3466,7 +3244,7 @@ function exportData() {
 
 function resetPrototype() {
     if (!confirm(
-        "Reset all changes and restore the original academic data?"
+        "Delete all academic data and reset the workspace?"
     )) {
         return;
     }
@@ -3484,7 +3262,7 @@ function resetPrototype() {
     applyAccessibility();
     navigate("overview");
 
-    showToast("Original academic data restored.");
+    showToast("Workspace reset successfully.");
 }
 
 /* ==========================================
@@ -3519,3 +3297,183 @@ if (document.readyState === "loading") {
 } else {
     initializeApplication();
 }
+
+/* ==========================================
+   20. MODULE MANAGEMENT
+========================================== */
+
+function openModuleDialog(id = "") {
+    const existing = state.modules.find(
+        module => module.id === id
+    );
+
+    let dialog = $("module-dialog");
+
+    if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "module-dialog";
+        document.body.appendChild(dialog);
+    }
+
+    dialog.innerHTML = `
+        <div class="section-heading">
+            <h2>
+                ${existing ? "Edit module" : "Add module"}
+            </h2>
+
+            <button class="icon-button"
+                onclick="$('module-dialog').close()">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+
+        <form id="module-form">
+
+            <label>
+                Module code
+
+                <input id="module-code"
+                    placeholder="Enter module code"
+                    value="${escapeHTML(existing?.id || "")}"
+                    ${existing ? "readonly" : ""}
+                    required>
+            </label>
+
+            <label>
+                Module name
+
+                <input id="module-name"
+                    placeholder="Enter module name"
+                    value="${escapeHTML(existing?.name || "")}"
+                    required>
+            </label>
+
+            <label>
+                Module colour
+
+                <input id="module-color"
+                    type="color"
+                    value="${existing?.color || "#20bfd0"}">
+            </label>
+
+            <div class="button-row">
+
+                <button type="button"
+                    class="secondary-button"
+                    onclick="$('module-dialog').close()">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                    class="primary-button">
+                    Save module
+                </button>
+
+            </div>
+        </form>
+    `;
+
+    $("module-form").addEventListener(
+        "submit",
+        event => {
+            event.preventDefault();
+
+            const code = $("module-code")
+                .value.trim().toUpperCase();
+
+            const name = $("module-name")
+                .value.trim();
+
+            const color = $("module-color").value;
+
+            if (!code || !name) {
+                showToast("Enter the module details.");
+                return;
+            }
+
+            if (!/^[A-Z0-9_-]+$/.test(code)) {
+                showToast("Enter a valid module code.");
+                return;
+            }
+
+            if (code === "PERSONAL" || code === "ALL") {
+                showToast("Choose a different module code.");
+                return;
+            }
+
+            if (existing) {
+                existing.name = name;
+                existing.color = color;
+            } else {
+                const duplicate = state.modules.some(
+                    module => module.id === code
+                );
+
+                if (duplicate) {
+                    showToast("This module already exists.");
+                    return;
+                }
+
+                state.modules.push({
+                    id: code,
+                    name: name,
+                    color: color
+                });
+            }
+
+            saveState();
+            dialog.close();
+            renderPage();
+
+            showToast(
+                existing
+                    ? "Module updated."
+                    : "Module added successfully."
+            );
+        }
+    );
+
+    dialog.showModal();
+    refreshIcons();
+}
+
+function deleteModule(id) {
+    const module = state.modules.find(
+        item => item.id === id
+    );
+
+    if (!module) return;
+
+    const confirmed = confirm(
+        "Delete " + module.name +
+        "? Its existing tasks will become personal tasks."
+    );
+
+    if (!confirmed) return;
+
+    state.tasks.forEach(task => {
+        if (task.module === id) {
+            task.module = "Personal";
+        }
+    });
+
+    state.studyLogs.forEach(log => {
+        if (log.module === id) {
+            log.module = "Personal";
+        }
+    });
+
+    state.modules = state.modules.filter(
+        item => item.id !== id
+    );
+
+    if (filters.module === id) {
+        filters.module = "all";
+    }
+
+    saveState();
+    renderPage();
+
+    showToast("Module deleted.");
+}
+
