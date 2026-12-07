@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,325 +8,533 @@
     <title>Just in Time | Welcome</title>
 
     <style>
+
+        /* GLOBAL STYLES */
+
+        :root {
+            --primary: #2457d6;
+            --primary-dark: #163a9e;
+            --text: #17233c;
+            --muted: #64748b;
+            --border: #dce4ef;
+            --background: #f5f7fc;
+        }
+
         * {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
         }
 
         body {
             font-family: Arial, Helvetica, sans-serif;
-            background: #18191d;
-            color: #ffffff;
+            background: var(--background);
+            color: var(--text);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
 
-        /* Navigation bar */
+        /* HEADER */
 
         header {
+            background: white;
+            border-bottom: 1px solid var(--border);
+            padding: 22px 6%;
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            padding: 22px 40px;
-            background: #202126;
-            border-bottom: 1px solid #36383f;
+            justify-content: space-between;
+            gap: 20px;
         }
 
         .logo {
-            font-size: 24px;
-            font-weight: bold;
+            font-size: 29px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
         }
 
         .logo span {
-            color: #38c5d6;
+            color: var(--primary);
         }
 
-        .header-text {
-            color: #a5a8b0;
-            font-size: 14px;
+        .header-label {
+            font-size: 12px;
+            color: var(--muted);
         }
 
-        /* Main content */
+        /* MAIN CONTENT */
 
         main {
             flex: 1;
             display: flex;
-            flex-direction: column;
-            justify-content: center;
             align-items: center;
-            padding: 60px 20px;
+            justify-content: center;
+            padding: 60px 25px;
+            background:
+                radial-gradient(
+                    ellipse at top left,
+                    #e4edff,
+                    transparent 45%
+                ),
+                radial-gradient(
+                    ellipse at bottom right,
+                    #e2e9f7,
+                    transparent 40%
+                );
         }
 
-        .welcome {
+        .welcome-container {
+            width: 950px;
+            max-width: 100%;
             text-align: center;
-            margin-bottom: 40px;
         }
 
-        .welcome h1 {
-            font-size: 38px;
-            margin-bottom: 12px;
+        .welcome-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            background: #e8efff;
+            color: var(--primary);
+            border-radius: 30px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 24px;
         }
 
-        .welcome p {
-            color: #a5a8b0;
-            font-size: 16px;
-            line-height: 1.6;
+        h1 {
+            font-size: clamp(34px, 5vw, 51px);
+            font-weight: 800;
+            letter-spacing: -2px;
+            line-height: 1.15;
+            margin-bottom: 18px;
         }
 
-        .question {
-            text-align: center;
-            margin-bottom: 28px;
+        h1 span {
+            color: var(--primary);
         }
 
-        .question h2 {
-            font-size: 23px;
-            margin-bottom: 10px;
+        .description {
+            max-width: 640px;
+            margin: 0 auto;
+            color: var(--muted);
+            line-height: 1.8;
+            font-size: 15px;
         }
 
-        .question p {
-            color: #a5a8b0;
-            font-size: 14px;
+        .selection-heading {
+            margin-top: 40px;
+            font-size: 20px;
+            font-weight: 600;
         }
 
-        /* Role selection cards */
+        .selection-description {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        /* ROLE SELECTION */
 
         .role-container {
-            display: flex;
-            justify-content: center;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
             gap: 24px;
-            width: 100%;
-            max-width: 760px;
+            margin-top: 28px;
+            text-align: left;
         }
 
         .role-card {
-            flex: 1;
-            background: #24262c;
-            border: 1px solid #41444d;
-            border-radius: 14px;
-            padding: 35px 25px;
-            text-align: center;
-            transition: 0.25s;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 30px;
+            box-shadow: 0 8px 30px rgba(23, 35, 60, 0.04);
+            transition: transform 0.2s, box-shadow 0.2s;
             display: flex;
             flex-direction: column;
-            align-items: center;
         }
 
         .role-card:hover {
             transform: translateY(-5px);
-        }
-
-        .student-card:hover {
-            border-color: #38c5d6;
-        }
-
-        .professor-card:hover {
-            border-color: #bd70d1;
+            box-shadow: 0 15px 35px rgba(23, 35, 60, 0.09);
         }
 
         .role-icon {
-            width: 70px;
-            height: 70px;
+            width: 62px;
+            height: 62px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             margin-bottom: 22px;
         }
 
         .student-icon {
-            color: #38c5d6;
+            background: #e8efff;
+            color: #2457d6;
         }
 
         .professor-icon {
-            color: #bd70d1;
+            background: #e6f5ef;
+            color: #16805a;
+        }
+
+        .role-icon svg {
+            width: 32px;
+            height: 32px;
         }
 
         .role-card h2 {
             font-size: 25px;
-            margin-bottom: 15px;
+            margin-bottom: 12px;
+            letter-spacing: -0.5px;
         }
 
-        .role-card p {
-            color: #b2b5bd;
+        .role-description {
             font-size: 14px;
+            color: var(--muted);
             line-height: 1.7;
-            margin-bottom: 25px;
-            flex: 1;
+            margin-bottom: 22px;
         }
 
-        /* Role selection buttons */
+        .feature-list {
+            list-style: none;
+            margin-bottom: 25px;
+        }
+
+        .feature-list li {
+            font-size: 13px;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 13px;
+        }
+
+        .check {
+            color: #16805a;
+            font-weight: bold;
+        }
+
+        /* BUTTONS */
 
         .role-button {
-            display: block;
-            width: 100%;
-            padding: 14px 10px;
-            border-radius: 7px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             text-decoration: none;
-            font-weight: bold;
+            color: white;
+            background: var(--primary);
+            border-radius: 9px;
+            padding: 15px 18px;
             font-size: 14px;
-            color: #18191d;
-            transition: 0.2s;
-        }
-
-        .student-button {
-            background: #38c5d6;
-        }
-
-        .professor-button {
-            background: #bd70d1;
+            font-weight: 600;
+            transition: background 0.2s;
+            margin-top: auto;
         }
 
         .role-button:hover {
-            filter: brightness(1.12);
+            background: var(--primary-dark);
         }
 
-        /* Footer */
+        .professor-button {
+            background: #16805a;
+        }
+
+        .professor-button:hover {
+            background: #106545;
+        }
+
+        a:focus-visible {
+            outline: 3px solid #6699ff;
+            outline-offset: 4px;
+        }
+
+        /* FOOTER */
 
         footer {
+            padding: 24px;
             text-align: center;
-            padding: 25px 20px;
-            border-top: 1px solid #36383f;
-            color: #92959e;
+            background: white;
+            border-top: 1px solid var(--border);
+        }
+
+        footer p {
             font-size: 12px;
+            color: var(--muted);
             line-height: 1.8;
         }
 
-        /* Mobile responsiveness */
+        footer strong {
+            color: var(--text);
+        }
 
-        @media (max-width: 600px) {
+        /* RESPONSIVE DESIGN */
+
+        @media (max-width: 700px) {
 
             header {
-                padding: 20px;
+                padding: 18px 22px;
             }
 
-            .header-text {
+            .header-label {
                 display: none;
             }
 
-            .welcome h1 {
-                font-size: 29px;
+            main {
+                padding: 40px 18px;
             }
 
             .role-container {
-                flex-direction: column;
-                max-width: 380px;
+                grid-template-columns: 1fr;
+                gap: 18px;
             }
 
-            .question h2 {
-                font-size: 20px;
+            .role-card {
+                padding: 24px;
+            }
+
+            .selection-heading {
+                margin-top: 30px;
             }
         }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            * {
+                transition: none !important;
+            }
+
+            .role-card:hover {
+                transform: none;
+            }
+        }
+
     </style>
+
 </head>
 
 <body>
 
+    <!-- HEADER -->
+
     <header>
+
         <div class="logo">
-            Just in <span>Time</span>
+            Just in <span>Time.</span>
         </div>
 
-        <div class="header-text">
-            Academic Planner
+        <div class="header-label">
+            Academic Productivity System
         </div>
+
     </header>
+
+
+    <!-- WELCOME SECTION -->
 
     <main>
 
-        <section class="welcome">
-            <h1>Welcome to Just in Time</h1>
+        <section class="welcome-container">
 
-            <p>
-                Plan smarter. Stay organised. Stay ahead.
+            <div class="welcome-badge">
+                YOUR ACADEMIC WORKSPACE
+            </div>
+
+            <h1>
+                Make time for <span>what matters.</span>
+            </h1>
+
+            <p class="description">
+                Just in Time helps students and professors organise
+                their responsibilities, manage deadlines, improve
+                productivity and maintain a healthy balance between
+                academic and personal commitments.
             </p>
-        </section>
 
-        <section class="question">
-            <h2>How would you like to continue?</h2>
+            <h2 class="selection-heading">
+                How would you like to continue?
+            </h2>
 
-            <p>
-                Select your role to access your workspace.
+            <p class="selection-description">
+                Select your role to access your personalised workspace.
             </p>
-        </section>
 
-        <div class="role-container">
 
-            <!-- Student interface -->
+            <!-- ROLE SELECTION -->
 
-            <div class="role-card student-card">
+            <div class="role-container">
 
-                <svg class="role-icon student-icon"
-                     viewBox="0 0 24 24"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="1.5"
-                     stroke-linecap="round"
-                     stroke-linejoin="round">
 
-                    <path d="M2 10l10-5 10 5-10 5-10-5z"/>
-                    <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-                    <path d="M22 10v7"/>
+                <!-- STUDENT CARD -->
 
-                </svg>
+                <article class="role-card">
 
-                <h2>Student</h2>
+                    <div class="role-icon student-icon">
 
-                <p>
-                    Manage your assignments, organise deadlines,
-                    track academic progress and plan your
-                    study schedule.
-                </p>
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true">
 
-                <a href="./Students/index.html"
-   class="role-button student-button">
-    Continue as Student &rarr;
-</a>
+                            <path d="M2 10L12 5L22 10L12 15L2 10Z"/>
+
+                            <path d="M6 12V17Q12 21 18 17V12"/>
+
+                            <path d="M22 10V17"/>
+
+                        </svg>
+
+                    </div>
+
+                    <h2>Student</h2>
+
+                    <p class="role-description">
+                        Organise your university workload, stay ahead
+                        of deadlines and make the most of your study time.
+                    </p>
+
+                    <ul class="feature-list">
+
+                        <li>
+                            <span class="check">✓</span>
+                            Personalised study plans
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Assignment and deadline management
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Academic and personal calendar
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Study resources and flashcards
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Focus timer and progress tracking
+                        </li>
+
+                    </ul>
+
+                    <a href="./Students/index.html"
+                       class="role-button">
+
+                        Continue as Student
+
+                        <span>→</span>
+
+                    </a>
+
+                </article>
+
+
+                <!-- PROFESSOR CARD -->
+
+                <article class="role-card">
+
+                    <div class="role-icon professor-icon">
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.7"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true">
+
+                            <rect x="3" y="3"
+                                  width="18" height="13"
+                                  rx="2"/>
+
+                            <path d="M8 21L12 16L16 21"/>
+
+                            <path d="M7 12L10 9L13 11L17 6"/>
+
+                        </svg>
+
+                    </div>
+
+                    <h2>Professor</h2>
+
+                    <p class="role-description">
+                        Coordinate teaching, research, student
+                        consultations and professional responsibilities
+                        from a unified workspace.
+                    </p>
+
+                    <ul class="feature-list">
+
+                        <li>
+                            <span class="check">✓</span>
+                            Teaching and workload management
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Assessment and marking deadlines
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Meeting and consultation scheduling
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Research planning and organisation
+                        </li>
+
+                        <li>
+                            <span class="check">✓</span>
+                            Student performance analytics
+                        </li>
+
+                    </ul>
+
+                    <a href="./Professors/index.html"
+                       class="role-button professor-button">
+
+                        Continue as Professor
+
+                        <span>→</span>
+
+                    </a>
+
+                </article>
 
             </div>
 
-            <!-- Professor interface -->
-
-            <div class="role-card professor-card">
-
-                <svg class="role-icon professor-icon"
-                     viewBox="0 0 24 24"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="1.5"
-                     stroke-linecap="round"
-                     stroke-linejoin="round">
-
-                    <rect x="3" y="3" width="18" height="13" rx="2"/>
-                    <path d="M12 16v5"/>
-                    <path d="M8 21h8"/>
-                    <path d="M7 12l4-4 3 3 3-4"/>
-
-                </svg>
-
-                <h2>Professor</h2>
-
-                <p>
-                    Manage academic workloads, coordinate
-                    assessments and monitor student progress
-                    and deadlines.
-                </p>
-
-<a href="./Professors/index.html"
-   class="role-button professor-button">
-    Continue as Professor &rarr;
-</a>
-            </div>
-
-        </div>
+        </section>
 
     </main>
 
+
+    <!-- FOOTER -->
+
     <footer>
+
         <p>
-            Just in Time &middot; Academic Time Management System
+            <strong>Just in Time — JiT</strong>
         </p>
 
         <p>
             City University Qatar | Ulster University
         </p>
+
+        <p>
+            Systems Analysis and Design · Academic Prototype
+        </p>
+
     </footer>
 
 </body>

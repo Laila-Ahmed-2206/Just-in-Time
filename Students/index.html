@@ -5,340 +5,205 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>JiT</title>
+    <title>JiT | Student Workspace</title>
 
     <link rel="stylesheet" href="style.css">
-
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="script.js" defer></script>
 </head>
 
 <body>
 
-    <!-- BLACKBOARD SIDEBAR -->
+    <div class="app">
 
-    <aside class="blackboard-sidebar">
+        <!-- SIDEBAR -->
 
-        <div class="blackboard-logo">
-            <span>Blackboard</span>
+        <aside class="sidebar" id="sidebar">
 
-            <svg viewBox="0 0 32 28" class="logo-symbol">
-                <polygon points="0,28 16,0 23,0 8,28"
-                    fill="#009e60"/>
-                <polygon points="16,0 32,28 23,28 12,10"
-                    fill="#0073ce"/>
-            </svg>
-        </div>
+            <a href="../index.html" class="brand">
+                Just in <span>Time.</span>
+            </a>
 
-        <div class="profile">
-            <i data-lucide="user-round"></i>
-            <span>Laila Ahmed Helal</span>
-        </div>
+            <p class="brand-subtitle">STUDENT WORKSPACE</p>
 
-        <nav class="blackboard-nav">
+            <div class="profile">
 
-            <div class="bb-item">
-                <i data-lucide="globe"></i>
-                <span>Activity</span>
+                <div class="avatar">O</div>
+
+                <div>
+                    <strong>Omar</strong>
+                    <small>Computer Science · Year 1</small>
+                </div>
+
             </div>
 
-            <div class="bb-item">
-                <i data-lucide="book-open"></i>
-                <span>Courses</span>
-            </div>
+            <div class="nav-label">WORKSPACE</div>
 
-            <div class="bb-item">
-                <i data-lucide="users-round"></i>
-                <span>Organisations</span>
-            </div>
+            <nav id="navigation">
 
-            <div class="bb-item">
-                <i data-lucide="calendar-days"></i>
-                <span>Calendar</span>
-            </div>
-
-            <div class="bb-item">
-                <i data-lucide="mail"></i>
-                <span>Messages</span>
-            </div>
-
-            <div class="bb-item">
-                <i data-lucide="file-pen-line"></i>
-                <span>Marks</span>
-            </div>
-
-            <div class="bb-item">
-                <i data-lucide="square-pen"></i>
-                <span>Tools</span>
-            </div>
-
-            <button class="bb-item bb-active"
-                onclick="navigate('overview')">
-
-                <i data-lucide="clock"></i>
-                <span>Just in Time</span>
-
-            </button>
-
-        </nav>
-
-        <div class="blackboard-footer">
-
-            <div class="bb-item">
-                <i data-lucide="log-out"></i>
-                <span>Sign Out</span>
-            </div>
-
-            <p>Privacy • Terms • Accessibility</p>
-
-        </div>
-
-    </aside>
-
-
-    <!-- APPLICATION WORKSPACE -->
-
-    <div class="workspace">
-
-        <header class="application-header">
-
-            <nav class="navigation">
-
-                <button class="nav-item active"
-                    data-page="overview">
-                    <i data-lucide="layout-dashboard"></i>
-                    Overview
+                <button data-page="Dashboard" class="nav-button active">
+                    <span>▦</span> Dashboard
                 </button>
 
-                <button class="nav-item"
-                    data-page="planner">
-                    <i data-lucide="list-checks"></i>
-                    Smart Planner
+                <button data-page="Smart Planner" class="nav-button">
+                    <span>✦</span> Smart Planner
                 </button>
 
-                <button class="nav-item"
-                    data-page="assignments">
-                    <i data-lucide="clipboard-list"></i>
-                    Assignments
+                <button data-page="Assignments" class="nav-button">
+                    <span>☑</span> Assignments
                 </button>
 
-                <button class="nav-item"
-                    data-page="focus">
-                    <i data-lucide="clock"></i>
-                    Focus Studio
+                <button data-page="Calendar" class="nav-button">
+                    <span>▣</span> Calendar
                 </button>
 
-                <button class="nav-item"
-                    data-page="analytics">
-                    <i data-lucide="chart-column"></i>
-                    Analytics
+                <div class="nav-label">LEARNING</div>
+
+                <button data-page="Modules" class="nav-button">
+                    <span>▤</span> My Modules
                 </button>
 
-                <button class="nav-item"
-                    data-page="groups">
-                    <i data-lucide="users"></i>
-                    Group Projects
+                <button data-page="Study Resources" class="nav-button">
+                    <span>▱</span> Study Resources
                 </button>
 
-                <button class="nav-item"
-                    data-page="staff">
-                    <i data-lucide="briefcase-business"></i>
-                    Staff Workspace
+                <button data-page="Personal Notes" class="nav-button">
+                    <span>✎</span> Personal Notes
                 </button>
 
-                <button class="nav-item"
-                    data-page="settings">
-                    <i data-lucide="settings"></i>
-                    Settings
+                <button data-page="Focus Studio" class="nav-button">
+                    <span>◉</span> Focus Studio
+                </button>
+
+                <div class="nav-label">COLLABORATION</div>
+
+                <button data-page="Group Projects" class="nav-button">
+                    <span>◎</span> Group Projects
+                </button>
+
+                <button data-page="Consultations" class="nav-button">
+                    <span>◷</span> Consultations
+                </button>
+
+                <div class="nav-label">PREFERENCES</div>
+
+                <button data-page="Analytics" class="nav-button">
+                    <span>▥</span> Analytics
+                </button>
+
+                <button data-page="Notifications" class="nav-button">
+                    <span>♢</span> Notifications
+                </button>
+
+                <button data-page="Settings" class="nav-button">
+                    <span>⚙</span> Settings
                 </button>
 
             </nav>
 
-        </header>
+            <div class="sidebar-footer">
 
-        <main>
+                <a href="../index.html" class="nav-button">
+                    <span>⇄</span> Switch workspace
+                </a>
 
-            <div class="page-header">
-
-                <h1 id="page-title">Overview</h1>
-
-                <button class="notification-button"
-                    onclick="toggleNotifications()">
-
-                    <i data-lucide="bell"></i>
-
-                    <span id="notification-count">0</span>
-
-                </button>
+                <small>JiT · Academic Prototype</small>
 
             </div>
 
-            <div id="notification-panel" class="notification-panel hidden">
+        </aside>
 
-                <h3>Notifications</h3>
 
-                <div id="notification-list"></div>
+        <!-- MAIN WORKSPACE -->
 
-            </div>
+        <main class="main">
 
-            <div id="page-content"></div>
+            <header class="topbar">
+
+                <div class="header-left">
+
+                    <button class="mobile-menu secondary"
+                            onclick="toggleMenu()">
+                        ☰
+                    </button>
+
+                    <div>
+                        <div class="breadcrumb">Student / Workspace</div>
+                        <h2 id="pageTitle">Dashboard</h2>
+                    </div>
+
+                </div>
+
+                <div class="header-actions">
+
+                    <span id="currentDate" class="header-date"></span>
+
+                    <button class="secondary notification-button"
+                            onclick="navigate('Notifications')">
+
+                        ♢
+
+                        <span id="notificationCount">0</span>
+
+                    </button>
+
+                    <button onclick="showTaskForm()">
+                        + New task
+                    </button>
+
+                </div>
+
+            </header>
+
+            <!-- JavaScript renders each page here -->
+
+            <div id="content" class="content"></div>
+
+            <footer class="main-footer">
+
+                Just in Time · City University Qatar / Ulster University
+
+                <br>
+
+                Fictional demonstration data
+
+            </footer>
 
         </main>
 
     </div>
 
 
-    <!-- TASK EDITOR -->
+    <!-- REUSABLE POPUP -->
 
-    <dialog id="task-dialog">
+    <div id="modalOverlay" class="modal-overlay hidden">
 
-        <form id="task-form">
+        <section class="modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="modalTitle">
 
-            <div class="section-heading">
+            <div class="row modal-header">
 
-                <h2 id="dialog-title">Create task</h2>
+                <h2 id="modalTitle"></h2>
 
-                <button type="button"
-                    class="icon-button"
-                    onclick="closeTaskDialog()">
-
-                    <i data-lucide="x"></i>
-
+                <button class="secondary"
+                        onclick="closeModal()"
+                        aria-label="Close dialog">
+                    ✕
                 </button>
 
             </div>
 
-            <input type="hidden" id="task-id">
+            <div id="modalContent"></div>
 
-            <label>
-                Task name
-                <input id="task-name" required>
-            </label>
+        </section>
 
-            <label>
-                Module
-                <select id="task-module"></select>
-            </label>
+    </div>
 
-            <div class="form-grid">
 
-                <label>
-                    Assessment type
-                    <select id="task-type">
-                        <option>Test</option>
-                        <option>Assignment</option>
-                        <option>Group assignment</option>
-                        <option>Revision</option>
-                        <option>Personal task</option>
-                    </select>
-                </label>
-
-                <label>
-                    Deadline
-                    <input type="date" id="task-deadline">
-                </label>
-
-                <label>
-                    Maximum marks
-                    <input type="number" id="task-max"
-                        min="0" step="0.01">
-                </label>
-
-                <label>
-                    Assessment weighting (%)
-                    <input type="number" id="task-weight"
-                        min="0" max="100" step="0.01">
-                </label>
-
-                <label>
-                    Marks achieved
-                    <input type="number" id="task-grade"
-                        min="0" step="0.01">
-                </label>
-
-                <label>
-                    Estimated hours
-                    <input type="number" id="task-estimate"
-                        min="0" step="0.5">
-                </label>
-
-                <label>
-                    Actual study hours
-                    <input type="number" id="task-actual"
-                        min="0" step="0.1">
-                </label>
-
-                <label>
-                    Progress (%)
-                    <input type="number" id="task-progress"
-                        min="0" max="100" value="0">
-                </label>
-
-                <label>
-                    Difficulty
-                    <select id="task-difficulty">
-                        <option>Easy</option>
-                        <option>Medium</option>
-                        <option>Hard</option>
-                    </select>
-                </label>
-
-                <label>
-                    Priority
-                    <select id="task-priority">
-                        <option>Low</option>
-                        <option>Medium</option>
-                        <option>High</option>
-                    </select>
-                </label>
-
-                <label>
-                    Status
-                    <select id="task-status">
-                        <option>Not started</option>
-                        <option>In progress</option>
-                        <option>Ready for submission</option>
-                        <option>Completed</option>
-                    </select>
-                </label>
-
-                <label>
-                    Depends on
-                    <select id="task-dependency"></select>
-                </label>
-
-            </div>
-
-            <label>
-                Notes
-                <textarea id="task-notes" rows="3"></textarea>
-            </label>
-
-            <label>
-                Subtasks — one per line
-                <textarea id="task-subtasks" rows="4"></textarea>
-            </label>
-
-            <div class="button-row">
-
-                <button type="button"
-                    class="secondary-button"
-                    onclick="closeTaskDialog()">
-                    Cancel
-                </button>
-
-                <button type="submit" class="primary-button">
-                    Save task
-                </button>
-
-            </div>
-
-        </form>
-
-    </dialog>
+    <!-- SUCCESS AND ERROR MESSAGES -->
 
     <div id="toast" class="toast hidden" role="status"></div>
-
-    <script src="script.js"></script>
 
 </body>
 </html>
