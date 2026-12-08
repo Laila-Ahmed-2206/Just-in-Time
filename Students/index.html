@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>JiT | Student Workspace</title>
+    <title>Just in Time | Student</title>
 
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
@@ -13,197 +13,213 @@
 
 <body>
 
-    <div class="app">
+<a class="skip" href="#content">Skip to content</a>
 
-        <!-- SIDEBAR -->
+<!-- Sidebar icons -->
 
-        <aside class="sidebar" id="sidebar">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
 
-            <a href="../index.html" class="brand">
-                Just in <span>Time.</span>
-            </a>
+    <symbol id="icon-activity" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>
+    </symbol>
 
-            <p class="brand-subtitle">STUDENT WORKSPACE</p>
+    <symbol id="icon-courses" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2"/>
+        <path d="M8 4v16M11 8h6M11 12h6"/>
+    </symbol>
 
-            <div class="profile">
+    <symbol id="icon-groups" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="3"/>
+        <circle cx="5" cy="10" r="2"/>
+        <circle cx="19" cy="10" r="2"/>
+        <path d="M7 21v-3a5 5 0 0 1 10 0v3M2 19v-2a3 3 0 0 1 4-3M22 19v-2a3 3 0 0 0-4-3"/>
+    </symbol>
 
-                <div class="avatar">O</div>
+    <symbol id="icon-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="2"/>
+        <path d="M7 3v4M17 3v4M3 10h18M7 14h2M12 14h2M7 17h2M12 17h2"/>
+    </symbol>
 
-                <div>
-                    <strong>Omar</strong>
-                    <small>Computer Science · Year 1</small>
-                </div>
+    <symbol id="icon-messages" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path d="m3 6 9 7 9-7"/>
+    </symbol>
 
+    <symbol id="icon-marks" viewBox="0 0 24 24">
+        <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5"/>
+    </symbol>
+
+    <symbol id="icon-tools" viewBox="0 0 24 24">
+        <path d="M4 20h16M8 16l10-10 2 2-10 10H8zM4 12V4h8"/>
+    </symbol>
+
+    <symbol id="icon-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+    </symbol>
+
+</svg>
+
+<div class="layout">
+
+    <!-- MAIN SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <img
+                class="blackboard-logo"
+                alt="Blackboard"
+                src="data:image/webp;base64,UklGRqIEAABXRUJQVlA4IJYEAACwHACdASrSAGQAPrFWpE6nJKMiI7dJSOAWCWdu/HyZjSvUADbAOKf4AdtP9z8I/Jfqk9UbKvPPfG8IPwryWf5PfKuO/2bvtdXRWzmRchj609g/9b+tgL/t0X9kAG/sgA39kAG/PQCRGaW2BTULas8Hed4TvCcUD4orznaBqW9/hFiJjts/H4msu4fD16MHY0lSPgoffTOiC8E4DJW8YWnJqyY4i+BU5RlI5Gsc58ONShB7yXFQJHORGxVgMkFS9qSX83UdjGyvOYEkDWXOlYHa+wn9u5//pU3bk9biBJ7Lm74VlkZrHIjNY5EZrG0AAP7/GIUfFVQPuen1BzrKeXLoFAlqYx3YsRiauuelkYVI69x8qggnhHhqvEpevPz5yInap2TbLjqhJahPf5VbMC986Zds9fMu94z/Eps7GOvBhNy0yuEC5UTGrTqHbh/UGZrgZEa2elCGce/YpNheqa8PmidFp+5nQ0rDb9N5DEaT9V77hzuqFDXNs5q3ej2f4fVVa9PpUAzoJ5v5jfGmewHpJSGX/HN4DXRVdUTetY7V/veaOEg49WXLcfcq+ObSH/+09RLleFZ8tepL5KZjRmng6y6ZiTCLOvCkiLHfBxPyGf/ULB84+UmkaOJHfDrh9S+d9jKP44+2LsxnzGNFqRDXeA9rvpiQ88OzzfWuY62uUkWfbU1kzvEslCA+w6Z94e6Pl2A9j3q968jT10dl4kEDwDVfRtHF9vW+9Iy5khSn3TJAsHVRnh43Ey9iGy3h89d3Du8uNgM9nv+pNoCPXjq9FIOjyjym6uFARzgIq5LW5LEPyBjYKBcLpZu+5UdXop6Cu8KVPen3d7WdIyHrtue5tkmQfubXffFz2PVT0YPEPyKaLoe5+tYIXdKIKjYof/V3zng1mNZ7G14a5KwkjXXIW1p6qZorBUpEMuPGTy9j6cth42QY6RL2VGkOo1XzEv/lCk2HpFSTPlc/pMKPCDu/1pKsAhP27ZEBPYDabyZoTR9AIwBaqD6ucX5GQq9eBX0RagHKrIwSqHPO3OlvkFtD9Vn/5t+llt4OX4ZQZPJP/GN831x5eHyKPr4fIG0DQ9zO88BN61pRMNLb91+UsxHSvI5OLmcWEP98Lp9XshAOfqu4XXUnEPkF28yR/Gd10h73N1E4pjRTvfqRPrVf8K5Rc8nQ8ZsX9k4mT4TZ3plCR6mqxDvb4koR2i0ObNrA7fZ1gLODPm5HoflrTC82KlHBj+prIzeuTbKSSpel9m+eXmDQDM+eM9pyYqdjcQ9N7NV08S5puCd4UqNF0qShWaR0mkfGB6EDr32ys8lPD2PFUceUBn3p0anJKuJVLiPF5CmJt8+zV+N+hDWa/uWy4ydPalEaEZDE14KjFx78VQEfRGNXozX9Doy07QzJDYCZQmRpv2592FVEN294edwBrPmmv7IuuUSe8GqLNVmBP1iSZVlLt+fkJlx2/aKTdAkPgW8hNTz/gY+bOlmWcR6hDmc6/Fq5fFCvJcnLOo0753HIf7EsdNURJuOZd5UgmS09DO1osqeWi+ai5VK5VwwPOYW6KFAAAAAA">
+        </div>
+
+        <div class="profile">
+            <div class="avatar">O</div>
+            <strong>Omar</strong>
+        </div>
+
+        <nav class="side-nav" aria-label="Student navigation">
+
+            <button type="button" disabled>
+                <svg><use href="#icon-activity"/></svg>
+                Activity
+            </button>
+
+            <button type="button" disabled>
+                <svg><use href="#icon-courses"/></svg>
+                Courses
+            </button>
+
+            <button type="button" disabled>
+                <svg><use href="#icon-groups"/></svg>
+                Organisations
+            </button>
+
+            <button type="button" id="navCalendar" onclick="go('Calendar')">
+                <svg><use href="#icon-calendar"/></svg>
+                Calendar
+            </button>
+
+            <button type="button" disabled>
+                <svg><use href="#icon-messages"/></svg>
+                Messages
+            </button>
+
+            <button type="button" disabled>
+                <svg><use href="#icon-marks"/></svg>
+                Marks
+            </button>
+
+            <button type="button" disabled>
+                <svg><use href="#icon-tools"/></svg>
+                Tools
+            </button>
+
+            <button type="button" id="navJiT" onclick="go('Overview')">
+                <svg><use href="#icon-clock"/></svg>
+                JiT
+            </button>
+
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="../index.html">↪ Sign out</a>
+            <small>Academic planning prototype</small>
+        </div>
+
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+
+    <main>
+
+        <header class="topbar">
+
+            <div>
+                <small id="workspaceLabel">Just in Time · Student</small>
+                <h1 id="pageTitle">Overview</h1>
             </div>
 
-            <div class="nav-label">WORKSPACE</div>
+            <button type="button"
+                    id="notificationButton"
+                    onclick="showReminders()">
+                Reminders
+            </button>
 
-            <nav id="navigation">
+        </header>
 
-                <button data-page="Dashboard" class="nav-button active">
-                    <span>▦</span> Dashboard
-                </button>
+        <!-- JIT HORIZONTAL NAVIGATION -->
 
-                <button data-page="Smart Planner" class="nav-button">
-                    <span>✦</span> Smart Planner
-                </button>
+        <nav id="jitNavigation" class="jit-nav" aria-label="JiT tools">
 
-                <button data-page="Assignments" class="nav-button">
-                    <span>☑</span> Assignments
-                </button>
+            <button data-page="Overview" onclick="go('Overview')">
+                Overview
+            </button>
 
-                <button data-page="Calendar" class="nav-button">
-                    <span>▣</span> Calendar
-                </button>
+            <button data-page="Assignments" onclick="go('Assignments')">
+                Assignments
+            </button>
 
-                <div class="nav-label">LEARNING</div>
+            <button data-page="Smart Planner" onclick="go('Smart Planner')">
+                Smart Planner
+            </button>
 
-                <button data-page="Modules" class="nav-button">
-                    <span>▤</span> My Modules
-                </button>
+            <button data-page="Resources" onclick="go('Resources')">
+                Resources
+            </button>
 
-                <button data-page="Study Resources" class="nav-button">
-                    <span>▱</span> Study Resources
-                </button>
+            <button data-page="Group Projects" onclick="go('Group Projects')">
+                Group Projects
+            </button>
 
-                <button data-page="Personal Notes" class="nav-button">
-                    <span>✎</span> Personal Notes
-                </button>
+            <button data-page="Focus Studio" onclick="go('Focus Studio')">
+                Focus Studio
+            </button>
 
-                <button data-page="Focus Studio" class="nav-button">
-                    <span>◉</span> Focus Studio
-                </button>
+            <button data-page="Analytics" onclick="go('Analytics')">
+                Analytics
+            </button>
 
-                <div class="nav-label">COLLABORATION</div>
+            <button data-page="Settings" onclick="go('Settings')">
+                Settings
+            </button>
 
-                <button data-page="Group Projects" class="nav-button">
-                    <span>◎</span> Group Projects
-                </button>
+        </nav>
 
-                <button data-page="Consultations" class="nav-button">
-                    <span>◷</span> Consultations
-                </button>
+        <section id="content" tabindex="-1"></section>
 
-                <div class="nav-label">PREFERENCES</div>
+    </main>
 
-                <button data-page="Analytics" class="nav-button">
-                    <span>▥</span> Analytics
-                </button>
+</div>
 
-                <button data-page="Notifications" class="nav-button">
-                    <span>♢</span> Notifications
-                </button>
+<!-- EDITING DIALOG -->
 
-                <button data-page="Settings" class="nav-button">
-                    <span>⚙</span> Settings
-                </button>
+<dialog id="editor">
 
-            </nav>
+    <form id="editForm">
 
-            <div class="sidebar-footer">
+        <div class="row between dialog-heading">
+            <h2 id="editorTitle"></h2>
 
-                <a href="../index.html" class="nav-button">
-                    <span>⇄</span> Switch workspace
-                </a>
+            <button type="button" onclick="closeEditor()">
+                Close
+            </button>
+        </div>
 
-                <small>JiT · Academic Prototype</small>
+        <div id="fields"></div>
 
-            </div>
+        <p id="formError" role="alert"></p>
 
-        </aside>
+        <button id="saveButton" type="submit" class="primary">
+            Save
+        </button>
 
+    </form>
 
-        <!-- MAIN WORKSPACE -->
+</dialog>
 
-        <main class="main">
-
-            <header class="topbar">
-
-                <div class="header-left">
-
-                    <button class="mobile-menu secondary"
-                            onclick="toggleMenu()">
-                        ☰
-                    </button>
-
-                    <div>
-                        <div class="breadcrumb">Student / Workspace</div>
-                        <h2 id="pageTitle">Dashboard</h2>
-                    </div>
-
-                </div>
-
-                <div class="header-actions">
-
-                    <span id="currentDate" class="header-date"></span>
-
-                    <button class="secondary notification-button"
-                            onclick="navigate('Notifications')">
-
-                        ♢
-
-                        <span id="notificationCount">0</span>
-
-                    </button>
-
-                    <button onclick="showTaskForm()">
-                        + New task
-                    </button>
-
-                </div>
-
-            </header>
-
-            <!-- JavaScript renders each page here -->
-
-            <div id="content" class="content"></div>
-
-            <footer class="main-footer">
-
-                Just in Time · City University Qatar / Ulster University
-
-                <br>
-
-                Fictional demonstration data
-
-            </footer>
-
-        </main>
-
-    </div>
-
-
-    <!-- REUSABLE POPUP -->
-
-    <div id="modalOverlay" class="modal-overlay hidden">
-
-        <section class="modal"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-labelledby="modalTitle">
-
-            <div class="row modal-header">
-
-                <h2 id="modalTitle"></h2>
-
-                <button class="secondary"
-                        onclick="closeModal()"
-                        aria-label="Close dialog">
-                    ✕
-                </button>
-
-            </div>
-
-            <div id="modalContent"></div>
-
-        </section>
-
-    </div>
-
-
-    <!-- SUCCESS AND ERROR MESSAGES -->
-
-    <div id="toast" class="toast hidden" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 </body>
 </html>
