@@ -1,933 +1,1718 @@
 
-// ======================================================
-// JUST IN TIME — PROFESSOR WORKSPACE
-// ======================================================
-
-"use strict";
-
-const STORAGE_KEY = "jit_professor_workspace_v1";
-
-const defaultState = {
-    modules: [],
-    tasks: [],
-    lectures: [],
-    marking: [],
-    appointments: [],
-    assessments: [],
-    sessions: [],
-    history: [],
-
-    settings: {
-        startTime: "09:00",
-        endTime: "17:00",
-        workingDays: [0, 1, 2, 3, 4],
-        sessionLength: 50,
-        breakLength: 10,
-        buffer: 15,
-        weeklyGoal: 30,
-        largeText: false,
-        highContrast: false
-    }
-};
-
-function loadState() {
-    try {
-        const saved = JSON.parse(
-            localStorage.getItem(STORAGE_KEY)
-        );
-
-        return {
-            ...structuredClone(defaultState),
-            ...saved,
-            settings: {
-                ...defaultState.settings,
-                ...(saved?.settings || {})
-            }
-        };
-    } catch {
-        return structuredClone(defaultState);
-    }
-}
-
-let state = loadState();
-let currentPage = "overview";
-let formCallback = null;
-let toastTimeout;
+/* ==================================================
+   JUST IN TIME — PROFESSOR WORKSPACE
+================================================== */
 
 const $ = id => document.getElementById(id);
 
-const pageNames = {
-    overview: "Overview",
-    planner: "Smart Planner",
-    teaching: "Teaching Planner",
-    marking: "Marking & Feedback",
-    support: "Student Support",
-    assessments: "Assessment Planner",
-    focus: "Focus Studio",
-    analytics: "Analytics",
-    settings: "Settings"
-};
+const KEY = "jit-professor-mary-v1";
 
-function save() {
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(state)
-    );
-}
+const uid = () =>
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2);
 
-function uid() {
-    return crypto.randomUUID
-        ? crypto.randomUUID()
-        : Date.now() + "-" + Math.random();
-}
-
-function escapeHTML(value = "") {
-    return String(value).replace(/[&<>"']/g, char => ({
+const esc = value => String(value ?? "").replace(
+    /[&<>"']/g,
+    c => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;"
-    })[char]);
+    }[c])
+);
+
+function dateString(d) {
+    return [
+        d.getFullYear(),
+        String(d.getMonth() + 1).padStart(2, "0"),
+        String(d.getDate()).padStart(2, "0")
+    ].join("-");
 }
 
-const e = escapeHTML;
+const today = () => dateString(new Date());
 
-function icons() {
-    if (window.lucide) {
-        lucide.createIcons();
-    }
+function addDays(d, n) {
+    const x = new Date(d + "T12:00:00");
+    x.setDate(x.getDate() + n);
+    return dateString(x);
 }
 
-function dateKey(date = new Date()) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-}
-
-function today() {
-    return dateKey();
-}
-
-function addDays(date, number) {
-    const result = new Date(date);
-    result.setDate(result.getDate() + number);
-    return result;
-}
-
-function formatDate(value) {
-    if (!value) return "No date";
-
-    return new Date(
-        value.length === 10
-            ? value + "T12:00:00"
-            : value
-    ).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-    });
-}
-
-function hours(minutes) {
-    return (minutes / 60).toFixed(1) + "h";
-}
-
-function timeMinutes(time) {
-    const [h, m] = time.split(":").map(Number);
-    return h * 60 + m;
-}
-
-function timeString(minutes) {
-    return String(Math.floor(minutes / 60)).padStart(2, "0")
-        + ":"
-        + String(minutes % 60).padStart(2, "0");
-}
-
-function daysUntil(date) {
-    if (!date) return 9999;
-
-    return Math.round(
-        (
-            new Date(date + "T00:00:00") -
-            new Date(today() + "T00:00:00")
-        ) / 86400000
+function fmt(d) {
+    return new Date(d + "T12:00:00").toLocaleDateString(
+        "en-GB",
+        { day: "numeric", month: "short", year: "numeric" }
     );
 }
 
-function moduleName(id) {
-    return state.modules.find(m => m.id === id)?.name
-        || "General";
+function daysLeft(d) {
+    return Math.round(
+        (new Date(d + "T12:00:00") -
+        new Date(today() + "T12:00:00")) / 86400000
+    );
 }
 
+function minutes(t) {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+}
+
+function clockTime(n) {
+    return String(Math.floor(n / 60)).padStart(2, "0") +
+        ":" + String(n % 60).padStart(2, "0");
+}
+
+
+/* ==================================================
+   MARY'S FOUR MODULES
+================================================== */
+
+const modules = [
+
+    {
+        id: "COM136",
+        name: "Software Development I",
+        color: "#409fb4",
+        students: 32,
+        engagement: 88
+    },
+
+    {
+        id: "COM178",
+        name: "Systems Analysis and Design",
+        color: "#9863b7",
+        students: 32,
+        engagement: 92
+    },
+
+    {
+        id: "COM121",
+        name: "Mathematics for Computing",
+        color: "#d79c43",
+        students: 32,
+        engagement: 76
+    },
+
+    {
+        id: "DEMO104",
+        name: "Computer Systems",
+        color: "#559b74",
+        students: 32,
+        engagement: 84
+    }
+
+];
+
+const moduleOptions = modules.map(m => m.id);
+
+const taskModules = [
+    ...moduleOptions,
+    "Research",
+    "Administration",
+    "Personal"
+];
+
+const categories = [
+    "Lecture preparation",
+    "Marking",
+    "Assessment preparation",
+    "Research",
+    "Administration",
+    "Personal"
+];
+
+function moduleName(id) {
+    return modules.find(m => m.id === id)?.name || id;
+}
+
+function moduleColor(id) {
+    return modules.find(m => m.id === id)?.color || "#704897";
+}
+
+
+/* ==================================================
+   DEMONSTRATION DATA
+================================================== */
+
+function makeTask(title, module, category, due,
+                  hours, progress, priority) {
+
+    return {
+        id: uid(),
+        title,
+        module,
+        category,
+        due,
+        hours,
+        progress,
+        priority
+    };
+}
+
+function makeAssessment(title, module, due, markingDue,
+                        total, submitted, marked, average) {
+
+    return {
+        id: uid(),
+        title,
+        module,
+        due,
+        markingDue,
+        total,
+        submitted,
+        marked,
+        average
+    };
+}
+
+function seed() {
+
+    const tasks = [
+
+        makeTask(
+            "Prepare differentiation and integration test",
+            "COM121", "Assessment preparation",
+            "2026-12-09", 3, 50, "High"
+        ),
+
+        makeTask(
+            "Prepare Java arrays and methods lecture",
+            "COM136", "Lecture preparation",
+            "2026-12-09", 3, 35, "High"
+        ),
+
+        makeTask(
+            "Finish marking UML use case diagrams",
+            "COM178", "Marking",
+            "2026-12-10", 6, 65, "High"
+        ),
+
+        makeTask(
+            "Review literature for research project",
+            "Research", "Research",
+            "2026-12-14", 8, 30, "High"
+        ),
+
+        makeTask(
+            "Prepare operating systems lecture materials",
+            "DEMO104", "Lecture preparation",
+            "2026-12-11", 4, 40, "Medium"
+        ),
+
+        makeTask(
+            "Review Smart Campus Parking marking rubric",
+            "COM136", "Assessment preparation",
+            "2026-12-15", 3, 50, "Medium"
+        ),
+
+        makeTask(
+            "Prepare JiT group presentation evaluation",
+            "COM178", "Assessment preparation",
+            "2026-12-15", 3, 20, "Medium"
+        ),
+
+        makeTask(
+            "Prepare department progress report",
+            "Administration", "Administration",
+            "2026-12-16", 3, 15, "Medium"
+        ),
+
+        makeTask(
+            "Update research methodology",
+            "Research", "Research",
+            "2026-12-18", 5, 45, "Medium"
+        ),
+
+        makeTask(
+            "Review course materials for next semester",
+            "DEMO104", "Administration",
+            "2026-12-21", 4, 0, "Low"
+        ),
+
+        // Previously completed responsibilities
+
+        makeTask(
+            "Prepare Java programming fundamentals lecture",
+            "COM136", "Lecture preparation",
+            "2026-11-15", 3, 100, "Medium"
+        ),
+
+        makeTask(
+            "Complete requirements engineering marking",
+            "COM178", "Marking",
+            "2026-11-22", 5, 100, "High"
+        ),
+
+        makeTask(
+            "Prepare calculus revision materials",
+            "COM121", "Lecture preparation",
+            "2026-12-03", 4, 100, "High"
+        ),
+
+        makeTask(
+            "Mark binary representation quiz",
+            "DEMO104", "Marking",
+            "2026-12-04", 3, 100, "Medium"
+        ),
+
+        makeTask(
+            "Complete initial research proposal",
+            "Research", "Research",
+            "2026-11-28", 6, 100, "High"
+        )
+
+    ];
+
+    const assessments = [
+
+        makeAssessment(
+            "Smart Campus Parking Management System",
+            "COM136", "2026-12-15", "2026-12-22",
+            8, 0, 0, null
+        ),
+
+        makeAssessment(
+            "JiT system analysis group presentation",
+            "COM178", "2026-12-15", "2026-12-19",
+            8, 0, 0, null
+        ),
+
+        makeAssessment(
+            "Differentiation and integration test",
+            "COM121", "2026-12-09", "2026-12-14",
+            32, 0, 0, null
+        ),
+
+        makeAssessment(
+            "UML use case diagram",
+            "COM178", "2026-12-03", "2026-12-10",
+            32, 32, 21, 86
+        ),
+
+        makeAssessment(
+            "Operating systems worksheet",
+            "DEMO104", "2026-12-17", "2026-12-22",
+            32, 0, 0, null
+        ),
+
+        // Completed assessment records
+
+        makeAssessment(
+            "Java arrays and loops lab",
+            "COM136", "2026-11-26", "2026-12-03",
+            32, 31, 31, 84
+        ),
+
+        makeAssessment(
+            "Programming fundamentals quiz",
+            "COM136", "2026-10-22", "2026-10-26",
+            32, 32, 32, 81
+        ),
+
+        makeAssessment(
+            "Requirements engineering quiz",
+            "COM178", "2026-10-26", "2026-11-02",
+            32, 32, 32, 88
+        ),
+
+        makeAssessment(
+            "System feasibility report",
+            "COM178", "2026-11-12", "2026-11-19",
+            32, 30, 30, 85
+        ),
+
+        makeAssessment(
+            "Algebra and functions test",
+            "COM121", "2026-10-28", "2026-11-04",
+            32, 32, 32, 74
+        ),
+
+        makeAssessment(
+            "Discrete mathematics worksheet",
+            "COM121", "2026-11-16", "2026-11-23",
+            32, 31, 31, 79
+        ),
+
+        makeAssessment(
+            "Binary representation quiz",
+            "DEMO104", "2026-11-19", "2026-11-26",
+            32, 32, 32, 89
+        ),
+
+        makeAssessment(
+            "Computer architecture lab",
+            "DEMO104", "2026-10-29", "2026-11-05",
+            32, 30, 30, 83
+        )
+    ];
+
+    const events = [
+
+        ["Department meeting", "Meeting", "Administration",
+            "2026-12-08", "13:00", "14:00"],
+
+        ["School pickup", "Personal", "Personal",
+            "2026-12-08", "16:00", "17:00"],
+
+        ["Mathematics lecture and test", "Teaching", "COM121",
+            "2026-12-09", "09:00", "11:00"],
+
+        ["Software Development lecture", "Teaching", "COM136",
+            "2026-12-09", "12:00", "13:30"],
+
+        ["Research team meeting", "Research", "Research",
+            "2026-12-10", "10:00", "11:00"],
+
+        ["Systems Analysis and Design lecture", "Teaching", "COM178",
+            "2026-12-10", "12:00", "14:00"],
+
+        ["Family appointment", "Personal", "Personal",
+            "2026-12-10", "16:00", "17:00"],
+
+        ["Computer Systems lecture", "Teaching", "DEMO104",
+            "2026-12-11", "09:00", "11:00"],
+
+        ["Research progress review", "Meeting", "Research",
+            "2026-12-13", "11:00", "12:00"],
+
+        ["JiT group presentations", "Teaching", "COM178",
+            "2026-12-15", "10:00", "12:00"]
+
+    ].map(([title, type, module, date, start, end]) => ({
+        id: uid(), title, type, module, date, start, end
+    }));
+
+    const consultations = [
+
+        {
+            id: uid(),
+            student: "Omar",
+            module: "COM121",
+            topic: "Revision guidance for the calculus test",
+            date: "2026-12-08",
+            start: "14:00",
+            end: "14:30",
+            status: "Pending"
+        },
+
+        {
+            id: uid(),
+            student: "Zaina",
+            module: "COM178",
+            topic: "JiT project requirements and presentation",
+            date: "2026-12-10",
+            start: "14:30",
+            end: "15:00",
+            status: "Pending"
+        },
+
+        {
+            id: uid(),
+            student: "Ali",
+            module: "COM136",
+            topic: "Java coursework clarification",
+            date: "2026-12-09",
+            start: "15:00",
+            end: "15:30",
+            status: "Accepted"
+        },
+
+        {
+            id: uid(),
+            student: "Sara",
+            module: "DEMO104",
+            topic: "Operating systems worksheet",
+            date: "2026-12-11",
+            start: "11:30",
+            end: "12:00",
+            status: "Pending"
+        }
+    ];
+
+    const availability = [
+
+        ["2026-12-08", "14:00", "15:30"],
+        ["2026-12-09", "14:00", "16:00"],
+        ["2026-12-10", "14:00", "15:30"],
+        ["2026-12-11", "11:00", "13:00"]
+
+    ].map(([date, start, end]) => ({
+        id: uid(), date, start, end
+    }));
+
+    const announcements = [
+
+        {
+            id: uid(),
+            title: "Calculus test reminder",
+            module: "COM121",
+            message: "The differentiation and integration test will take place on 9 December. Please revise the relevant lecture materials and tutorials.",
+            date: "2026-12-07",
+            status: "Published"
+        },
+
+        {
+            id: uid(),
+            title: "Group presentation arrangements",
+            module: "COM178",
+            message: "Group presentations are scheduled for 15 December. Ensure the system requirements, use case diagrams and prototype are ready.",
+            date: "2026-12-07",
+            status: "Published"
+        },
+
+        {
+            id: uid(),
+            title: "Coursework marking criteria",
+            module: "COM136",
+            message: "The updated coursework rubric will be available following the final review.",
+            date: "2026-12-08",
+            status: "Draft"
+        }
+    ];
+
+    const access = [
+
+        ["Omar", "COM121", "Available", "No reported issue"],
+        ["Zaina", "COM178", "Available", "No reported issue"],
+        ["Ali", "COM136", "Available", "No reported issue"],
+        ["Sara", "DEMO104", "Unavailable", "Module enrolment issue"],
+        ["Noor", "COM136", "Unavailable", "Account login issue"],
+        ["Fahad", "COM178", "Available", "No reported issue"]
+
+    ].map(([student, module, status, reason]) => ({
+        id: uid(), student, module, status, reason
+    }));
+
+    const logs = [
+
+        ["Research", "2026-12-01", 90],
+        ["COM136", "2026-12-01", 60],
+        ["COM178", "2026-12-02", 120],
+        ["COM121", "2026-12-03", 90],
+        ["DEMO104", "2026-12-03", 60],
+        ["Research", "2026-12-04", 120],
+        ["COM136", "2026-12-05", 60],
+        ["COM178", "2026-12-05", 90],
+        ["Research", "2026-12-06", 90],
+        ["Administration", "2026-12-07", 60]
+
+    ].map(([module, date, length]) => ({
+        id: uid(),
+        module,
+        date,
+        length,
+        title: moduleName(module) + " work",
+        demo: true
+    }));
+
+    return {
+
+        tasks,
+        assessments,
+        events,
+        consultations,
+        availability,
+        announcements,
+        access,
+        logs,
+
+        sessions: [],
+        risks: [],
+        readNotifications: [],
+        distractions: 0,
+
+        settings: {
+
+            start: "08:00",
+            end: "17:00",
+
+            daily: 4,
+            session: 50,
+            break: 10,
+
+            remind: 3,
+
+            days: [0, 1, 2, 3, 4, 5],
+
+            large: false,
+            contrast: false,
+
+            taskReminders: true,
+            assessmentReminders: true,
+            consultationReminders: true,
+            announcementReminders: true,
+            meetingReminders: true,
+
+            dashboard: {
+                tasks: true,
+                schedule: true,
+                workload: true,
+                modules: true,
+                research: true,
+                consultations: true
+            }
+        }
+    };
+}
+
+
+/* ==================================================
+   APPLICATION STATE
+================================================== */
+
+let state;
+
+try {
+    state = JSON.parse(localStorage.getItem(KEY)) || seed();
+} catch {
+    state = seed();
+}
+
+let page = "Overview";
+
+let taskFilter = "All";
+let taskSearch = "";
+
+let assessmentFilter = "All";
+let analyticsFilter = "All";
+let analyticsMetric = "Average grade";
+
+let calendarDate = today();
+let calendarView = "Month";
+
+let focusMode = false;
+let toastTimeout;
+
 function notify(message) {
+
     $("toast").textContent = message;
-    $("toast").classList.add("visible");
 
     clearTimeout(toastTimeout);
 
     toastTimeout = setTimeout(() => {
-        $("toast").classList.remove("visible");
-    }, 3500);
+        $("toast").textContent = "";
+    }, 4000);
 }
 
-function refresh() {
+function save() {
+
+    try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+        notify("Local storage is unavailable. Changes may not persist.");
+    }
+}
+
+function change() {
     save();
-    renderPage();
+    render();
 }
 
-// ======================================================
-// REUSABLE INTERFACE COMPONENTS
-// ======================================================
+function go(destination) {
 
-function empty(message) {
-    return `<div class="empty-state">${e(message)}</div>`;
+    page = destination;
+
+    if (destination !== "Focus Studio") {
+        focusMode = false;
+    }
+
+    render();
+
+    window.scrollTo({
+        top: 0,
+        behavior: "instant"
+    });
 }
 
-function button(label, action, type = "secondary", icon = "") {
+
+/* ==================================================
+   INTERFACE HELPERS
+================================================== */
+
+function button(label, action, cls = "") {
+
     return `
-        <button class="button ${type}" data-action="${e(action)}">
-            ${icon ? `<i data-lucide="${icon}"></i>` : ""}
-            ${e(label)}
+        <button type="button"
+                class="${cls}"
+                onclick="${esc(action)}">
+            ${esc(label)}
         </button>
     `;
 }
 
-function heading(title, actions = "") {
+function action(label, fn, args = [], cls = "") {
+
+    return button(
+        label,
+        `${fn}(${args.map(a => JSON.stringify(a)).join(",")})`,
+        cls
+    );
+}
+
+function panel(title, content) {
+
     return `
-        <div class="section-heading">
-            <h2>${e(title)}</h2>
-            <div class="actions">${actions}</div>
-        </div>
+        <section class="panel">
+
+            ${title ? `<h2>${esc(title)}</h2>` : ""}
+
+            ${content}
+
+        </section>
     `;
 }
 
-function stat(label, value, caption = "") {
-    return `
-        <div class="stat-card">
-            <div class="stat-label">${e(label)}</div>
-            <div class="stat-value">${e(value)}</div>
-            <div class="stat-caption">${e(caption)}</div>
-        </div>
-    `;
+function empty(message) {
+    return `<p class="empty">${esc(message)}</p>`;
 }
 
-function progress(value) {
-    const percent = Math.min(100, Math.max(0, value));
+function input(label, name, type, value = "", attrs = "") {
 
     return `
-        <div class="progress-track">
-            <div class="progress-fill"
-                 style="width:${percent}%">
-            </div>
-        </div>
-    `;
-}
+        <label>
 
-function badge(label, color = "") {
-    return `<span class="status ${color}">${e(label)}</span>`;
-}
+            ${esc(label)}
 
-function field(label, name, type = "text", value = "", attributes = "") {
-    return `
-        <div class="field">
-            <label for="field-${name}">${e(label)}</label>
-
-            <input id="field-${name}"
+            <input type="${type}"
                    name="${name}"
-                   type="${type}"
-                   value="${e(value)}"
-                   ${attributes}>
-        </div>
+                   value="${esc(value)}"
+                   ${attrs}>
+
+        </label>
     `;
 }
 
-function selectField(label, name, options, value = "") {
-    return `
-        <div class="field">
-            <label for="field-${name}">${e(label)}</label>
+function select(label, name, options, value) {
 
-            <select id="field-${name}" name="${name}">
-                ${options.map(option => `
-                    <option value="${e(option.value)}"
-                        ${String(value) === String(option.value)
-                            ? "selected" : ""}>
-                        ${e(option.label)}
+    return `
+        <label>
+
+            ${esc(label)}
+
+            <select name="${name}">
+
+                ${options.map(o => `
+                    <option value="${esc(o)}"
+                        ${o === value ? "selected" : ""}>
+                        ${esc(o)}
                     </option>
                 `).join("")}
+
             </select>
-        </div>
+
+        </label>
     `;
 }
 
-function textArea(label, name, value = "", placeholder = "") {
-    return `
-        <div class="field">
-            <label for="field-${name}">${e(label)}</label>
-
-            <textarea id="field-${name}"
-                      name="${name}"
-                      placeholder="${e(placeholder)}">${e(value)}</textarea>
-        </div>
-    `;
-}
-
-function moduleField(value = "") {
-    return selectField(
-        "Module",
-        "module",
-        [
-            { value: "", label: "General" },
-            ...state.modules.map(module => ({
-                value: module.id,
-                label: module.name
-            }))
-        ],
-        value
-    );
-}
-
-function checklist(items = [], collection, id) {
-    if (!items.length) return "";
+function filterSelect(label, options, value, handler) {
 
     return `
-        <div class="checklist">
-            ${items.map((item, index) => `
-                <label>
-                    <input type="checkbox"
-                           data-checklist="${collection}"
-                           data-id="${e(id)}"
-                           data-index="${index}"
-                           ${item.done ? "checked" : ""}>
-                    ${e(item.text)}
-                </label>
+        <select aria-label="${esc(label)}"
+                onchange="${handler}">
+
+            ${options.map(o => `
+                <option value="${esc(o)}"
+                    ${o === value ? "selected" : ""}>
+                    ${esc(o)}
+                </option>
             `).join("")}
+
+        </select>
+    `;
+}
+
+function textarea(label, name, value = "") {
+
+    return `
+        <label>
+
+            ${esc(label)}
+
+            <textarea name="${name}">${esc(value)}</textarea>
+
+        </label>
+    `;
+}
+
+function progress(value, color = "#704897") {
+
+    return `
+        <progress max="100"
+
+                  aria-label="Progress"
+
+                  value="${Math.max(0, Math.min(100, value))}"
+
+                  style="--progress-color:${color}">
+
+        </progress>
+    `;
+}
+
+function stat(label, value, detail = "") {
+
+    return `
+        <div class="stat-card">
+
+            <small>${esc(label)}</small>
+
+            <div class="stat-number">
+                ${esc(value)}
+            </div>
+
+            <small>${esc(detail)}</small>
+
         </div>
     `;
 }
 
-function parseChecklist(text, previous = []) {
-    return String(text || "")
-        .split("\n")
-        .map(line => line.trim())
-        .filter(Boolean)
-        .map(line => ({
-            text: line,
-            done: previous.find(item => item.text === line)?.done || false
-        }));
-}
+function table(headers, rows, cls = "") {
 
-function openForm(title, content, callback) {
-    $("dialogTitle").textContent = title;
-    $("formFields").innerHTML = content;
-
-    formCallback = callback;
-
-    $("formDialog").showModal();
-    icons();
-}
-
-function closeForm() {
-    $("formDialog").close();
-    formCallback = null;
-}
-
-function getRecord(collection, id) {
-    return state[collection].find(record => record.id === id);
-}
-
-function upsert(collection, record) {
-    const index = state[collection].findIndex(
-        item => item.id === record.id
-    );
-
-    if (index === -1) {
-        state[collection].push(record);
-    } else {
-        state[collection][index] = record;
-    }
-
-    // Existing plans may become outdated after edits.
-    state.sessions = state.sessions.filter(session => session.done);
-
-    refresh();
-}
-
-function deleteRecord(collection, id) {
-    if (!confirm("Delete this record?")) return;
-
-    state[collection] = state[collection].filter(
-        record => record.id !== id
-    );
-
-    state.sessions = state.sessions.filter(
-        session => session.sourceId !== id
-    );
-
-    refresh();
-    notify("Record deleted.");
-}
-
-// ======================================================
-// MODULE MANAGEMENT
-// ======================================================
-
-function moduleForm(id = "") {
-    const module = getRecord("modules", id) || {};
-
-    openForm(
-        id ? "Edit teaching module" : "Add teaching module",
-
-        field("Module name", "name", "text",
-            module.name || "", "required") +
-
-        field("Module code", "code", "text",
-            module.code || "") +
-
-        field("Number of students", "students", "number",
-            module.students || 0, 'min="0" required') +
-
-        textArea("Module notes", "notes", module.notes || ""),
-
-        data => {
-            upsert("modules", {
-                id: id || uid(),
-                name: data.name.trim(),
-                code: data.code.trim(),
-                students: Number(data.students),
-                notes: data.notes
-            });
-
-            notify("Module saved.");
-        }
-    );
-}
-
-function moduleCard(module) {
     return `
-        <article class="record-card">
+        <div class="table-wrap">
 
-            <div class="muted small">${e(module.code)}</div>
+            <table class="${cls}">
 
-            <div class="record-title">${e(module.name)}</div>
+                <thead>
 
-            <div class="record-meta">
-                <span>${module.students} students</span>
+                    <tr>
 
-                <span>
-                    ${state.lectures.filter(
-                        lecture => lecture.module === module.id
-                    ).length} teaching activities
-                </span>
-            </div>
+                        ${headers.map(h =>
+                            `<th>${esc(h)}</th>`
+                        ).join("")}
 
-            <p class="notes">${e(module.notes)}</p>
+                    </tr>
 
-            <div class="record-actions">
-                ${button("Edit", `edit-module:${module.id}`)}
-                ${button("Delete", `delete:modules:${module.id}`, "danger")}
-            </div>
+                </thead>
 
-        </article>
+                <tbody>${rows}</tbody>
+
+            </table>
+
+        </div>
     `;
 }
 
-// ======================================================
-// GENERAL AND ADMINISTRATIVE TASKS
-// ======================================================
+function modal(title, content, submit = null) {
 
-function taskForm(id = "") {
-    const task = getRecord("tasks", id) || {};
+    $("editorTitle").textContent = title;
+    $("fields").innerHTML = content;
+    $("formError").textContent = "";
+    $("saveButton").hidden = !submit;
+    $("saveButton").disabled = false;
 
-    openForm(
-        id ? "Edit responsibility" : "Create responsibility",
+    $("editForm").onsubmit = async e => {
 
-        field("Task name", "title", "text",
-            task.title || "", "required") +
+        e.preventDefault();
 
-        moduleField(task.module) +
+        if (!submit) return;
 
-        selectField("Category", "category", [
-            { value: "Administrative", label: "Administrative" },
-            { value: "Meeting", label: "Meeting" },
-            { value: "Research", label: "Research" },
-            { value: "Personal", label: "Personal" },
-            { value: "Teaching", label: "Teaching" }
-        ], task.category || "Administrative") +
+        $("saveButton").disabled = true;
 
-        `<div class="field-row">
-            ${field("Deadline", "due", "date",
-                task.due || today(), "required")}
+        try {
 
-            ${field("Estimated minutes", "estimate", "number",
-                task.estimate || 60, 'min="1" required')}
-        </div>` +
+            await submit(
+                Object.fromEntries(new FormData(e.target))
+            );
 
-        selectField("Priority", "priority", [
-            { value: "Low", label: "Low" },
-            { value: "Medium", label: "Medium" },
-            { value: "High", label: "High" }
-        ], task.priority || "Medium") +
+            closeEditor();
+            change();
 
-        selectField("Dependency", "dependency", [
-            { value: "", label: "None" },
-            ...state.tasks
-                .filter(item => item.id !== id)
-                .map(item => ({
-                    value: item.id,
-                    label: item.title
-                }))
-        ], task.dependency || "") +
+        } catch (error) {
 
-        selectField("Repeat", "repeat", [
-            { value: "none", label: "Does not repeat" },
-            { value: "daily", label: "Daily" },
-            { value: "weekly", label: "Weekly" }
-        ], task.repeat || "none") +
+            $("formError").textContent = error.message;
 
-        textArea("Checklist — one item per line", "checklist",
-            (task.checklist || []).map(item => item.text).join("\n")) +
+        } finally {
 
-        textArea("Notes", "notes", task.notes || ""),
-
-        data => {
-            upsert("tasks", {
-                id: id || uid(),
-                title: data.title.trim(),
-                module: data.module,
-                category: data.category,
-                due: data.due,
-                estimate: Number(data.estimate),
-                actual: task.actual || 0,
-                priority: data.priority,
-                dependency: data.dependency,
-                repeat: data.repeat,
-                checklist: parseChecklist(
-                    data.checklist,
-                    task.checklist
-                ),
-                notes: data.notes,
-                done: task.done || false
-            });
-
-            notify("Responsibility saved.");
+            $("saveButton").disabled = false;
         }
+    };
+
+    if (!$("editor").open) {
+        $("editor").showModal();
+    }
+}
+
+function closeEditor() {
+    $("editor").close();
+}
+
+
+/* ==================================================
+   WORKLOAD CALCULATIONS
+================================================== */
+
+function pendingTasks() {
+    return state.tasks.filter(t => t.progress < 100);
+}
+
+function remaining(t) {
+
+    return Math.max(
+        0,
+        Math.ceil(t.hours * 60 * (1 - t.progress / 100))
     );
 }
 
-function taskCard(task) {
-    const overdue = !task.done && daysUntil(task.due) < 0;
+function taskOrder(a, b) {
+
+    const urgentA = daysLeft(a.due) <= state.settings.remind;
+    const urgentB = daysLeft(b.due) <= state.settings.remind;
+
+    return Number(urgentB) - Number(urgentA) ||
+
+        a.due.localeCompare(b.due) ||
+
+        ["High", "Medium", "Low"].indexOf(a.priority) -
+        ["High", "Medium", "Low"].indexOf(b.priority);
+}
+
+function urgentTasks() {
+
+    return pendingTasks()
+        .filter(t => daysLeft(t.due) <= state.settings.remind)
+        .sort(taskOrder);
+}
+
+function deadlineTag(date) {
+
+    const days = daysLeft(date);
+
+    const text = days < 0
+        ? "Overdue"
+        : days === 0
+            ? "Due today"
+            : days === 1
+                ? "Due tomorrow"
+                : days + " days left";
 
     return `
-        <article class="record-card
-            ${task.done ? "completed" : overdue ? "risk" : ""}">
+        <span class="tag ${
+            days <= state.settings.remind ? "urgent" : ""
+        }">
 
-            <div class="record-top">
+            ${text}
+
+        </span>
+    `;
+}
+
+function priorityTag(priority) {
+
+    return `
+        <span class="tag priority-${priority.toLowerCase()}">
+            ${esc(priority)}
+        </span>
+    `;
+}
+
+function assessmentStats(module) {
+
+    const all = state.assessments.filter(a =>
+        a.module === module
+    );
+
+    const graded = all.filter(a =>
+        Number.isFinite(a.average) && a.marked > 0
+    );
+
+    const markedCount = graded.reduce(
+        (sum, a) => sum + a.marked, 0
+    );
+
+    const average = markedCount
+        ? graded.reduce(
+            (sum, a) => sum + a.average * a.marked, 0
+        ) / markedCount
+        : null;
+
+    const submitted = all.reduce(
+        (sum, a) => sum + a.submitted, 0
+    );
+
+    const marked = all.reduce(
+        (sum, a) => sum + a.marked, 0
+    );
+
+    return {
+        average,
+        submitted,
+        marked,
+        awaiting: submitted - marked,
+        markingRate: submitted
+            ? Math.round(marked / submitted * 100)
+            : 0
+    };
+}
+
+function moduleStats(id) {
+
+    const tasks = state.tasks.filter(t => t.module === id);
+
+    const complete = tasks.filter(t => t.progress >= 100);
+
+    return {
+
+        total: tasks.length,
+        complete: complete.length,
+
+        remaining: tasks.reduce(
+            (sum, t) => sum + remaining(t), 0
+        ) / 60,
+
+        logged: state.logs.filter(l =>
+            l.module === id
+        ).reduce(
+            (sum, l) => sum + l.length, 0
+        ) / 60,
+
+        completion: tasks.length
+            ? Math.round(
+                complete.length / tasks.length * 100
+              )
+            : 0
+    };
+}
+
+
+/* ==================================================
+   OVERVIEW
+================================================== */
+
+function dashboardTask(t) {
+
+    return `
+
+        <article class="professor-task ${t.priority.toLowerCase()}">
+
+            <div>
+
+                <h3>${esc(t.title)}</h3>
+
+                <small>
+                    ${esc(t.module)}
+                    · ${esc(t.category)}
+                </small>
+
                 <div>
-                    <div class="small muted">
-                        ${e(moduleName(task.module))} · ${e(task.category)}
-                    </div>
-
-                    <div class="record-title">${e(task.title)}</div>
+                    <small>Deadline: ${fmt(t.due)}</small>
                 </div>
 
-                ${task.done
-                    ? badge("Completed", "green")
-                    : overdue
-                        ? badge("Overdue", "red")
-                        : badge(task.priority + " priority")}
             </div>
 
-            <div class="record-meta">
-                <span>Due ${formatDate(task.due)}</span>
-                <span>Estimated ${hours(task.estimate)}</span>
-                <span>Actual ${hours(task.actual || 0)}</span>
+            <div class="professor-task-actions">
+
+                ${deadlineTag(t.due)}
+
+                ${action(
+                    "Edit", "editTask", [t.id], "compact"
+                )}
+
             </div>
 
-            ${task.dependency &&
-                !getRecord("tasks", task.dependency)?.done
-                ? `<div class="warning">Waiting for prerequisite task.</div>`
-                : ""}
+            <div class="task-progress">
 
-            ${checklist(task.checklist, "tasks", task.id)}
+                <div class="row between">
 
-            <p class="notes">${e(task.notes)}</p>
+                    <small>${t.progress}% completed</small>
 
-            <div class="record-actions">
-                ${button(task.done ? "Reopen" : "Complete",
-                    `complete-task:${task.id}`, "primary")}
+                    <small>
+                        ${(remaining(t) / 60).toFixed(1)}h remaining
+                    </small>
 
-                ${button("Edit", `edit-task:${task.id}`)}
+                </div>
 
-                ${button("Delete",
-                    `delete:tasks:${task.id}`, "danger")}
+                ${progress(t.progress)}
+
             </div>
 
         </article>
     `;
 }
 
-function completeTask(id) {
-    const task = getRecord("tasks", id);
+function moduleCard(m) {
 
-    if (!task) return;
+    const s = moduleStats(m.id);
+    const a = assessmentStats(m.id);
 
-    task.done = !task.done;
+    return `
 
-    if (task.done && task.repeat !== "none") {
-        const nextDate = addDays(
-            new Date(task.due + "T12:00:00"),
-            task.repeat === "daily" ? 1 : 7
-        );
+        <article class="professor-module"
+                 style="--module-color:${m.color}">
 
-        state.tasks.push({
-            ...structuredClone(task),
-            id: uid(),
-            due: dateKey(nextDate),
-            done: false,
-            actual: 0,
-            checklist: task.checklist.map(item => ({
-                ...item,
-                done: false
-            }))
+            <small>${m.id}</small>
+
+            <h3>${esc(m.name)}</h3>
+
+            <div class="module-metrics">
+
+                <div>
+
+                    <strong>${m.students}</strong>
+
+                    <small>Students</small>
+
+                </div>
+
+                <div>
+
+                    <strong>${a.awaiting}</strong>
+
+                    <small>Awaiting marking</small>
+
+                </div>
+
+                <div>
+
+                    <strong>${s.remaining.toFixed(1)}h</strong>
+
+                    <small>Work remaining</small>
+
+                </div>
+
+            </div>
+
+            <div class="row between">
+
+                <small>Task completion</small>
+
+                <strong>${s.completion}%</strong>
+
+            </div>
+
+            ${progress(s.completion, m.color)}
+
+            <div class="row between">
+
+                <small>${s.complete}/${s.total} tasks completed</small>
+
+                ${action(
+                    "View module tasks",
+                    "openModuleTasks",
+                    [m.id],
+                    "compact"
+                )}
+
+            </div>
+
+        </article>
+    `;
+}
+
+function openModuleTasks(id) {
+
+    taskFilter = id;
+    taskSearch = "";
+
+    go("Task Manager");
+}
+
+function schedulePreview() {
+
+    const items = [];
+
+    for (let i = 0; i < 7; i++) {
+
+        const date = addDays(today(), i);
+
+        timedEvents(date).forEach(e => {
+
+            if (date === today()) {
+
+                const now = new Date();
+
+                if (minutes(e.end) <=
+                    now.getHours() * 60 + now.getMinutes()) return;
+            }
+
+            items.push(e);
         });
     }
 
-    refresh();
+    return items.sort((a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.start.localeCompare(b.start)
+    ).slice(0, 4).map(e => `
+
+        <div class="schedule-entry">
+
+            <div class="schedule-time">
+
+                ${esc(e.start)}
+
+                <div><small>${fmt(e.date).replace(" 2026", "")}</small></div>
+
+            </div>
+
+            <div>
+
+                <h3>${esc(e.title)}</h3>
+
+                <small>
+                    ${esc(e.type)} · ${esc(e.start)}–${esc(e.end)}
+                </small>
+
+            </div>
+
+        </div>
+
+    `).join("") || empty("No upcoming calendar commitments.");
 }
 
-// ======================================================
-// TEACHING AND LECTURE PREPARATION
-// ======================================================
+function overview() {
 
-function lectureForm(id = "") {
-    const lecture = getRecord("lectures", id) || {};
+    const settings = state.settings.dashboard;
 
-    openForm(
-        id ? "Edit teaching activity" : "Add teaching activity",
+    const active = pendingTasks().sort(taskOrder);
 
-        field("Topic or lecture title", "title", "text",
-            lecture.title || "", "required") +
-
-        moduleField(lecture.module) +
-
-        selectField("Teaching activity", "type", [
-            { value: "Lecture", label: "Lecture" },
-            { value: "Tutorial", label: "Tutorial" },
-            { value: "Practical", label: "Practical" },
-            { value: "Revision session", label: "Revision session" }
-        ], lecture.type || "Lecture") +
-
-        `<div class="field-row">
-            ${field("Teaching date", "date", "date",
-                lecture.date || today(), "required")}
-
-            ${field("Starting time", "time", "time",
-                lecture.time || "09:00", "required")}
-        </div>` +
-
-        `<div class="field-row">
-            ${field("Teaching duration (minutes)", "duration", "number",
-                lecture.duration || 60, 'min="1" required')}
-
-            ${field("Preparation time (minutes)", "estimate", "number",
-                lecture.estimate || 60, 'min="1" required')}
-        </div>` +
-
-        field("Preparation deadline", "due", "date",
-            lecture.due || today(), "required") +
-
-        textArea("Preparation checklist", "checklist",
-            (lecture.checklist || []).map(item => item.text).join("\n"),
-            "Enter each preparation step on a separate line") +
-
-        textArea("Learning objectives", "objectives",
-            lecture.objectives || "") +
-
-        textArea("Teaching notes", "notes", lecture.notes || ""),
-
-        data => {
-            if (data.due > data.date) {
-                alert("Preparation must be completed before teaching.");
-                return false;
-            }
-
-            if (
-                timeMinutes(data.time) + Number(data.duration) > 1440
-            ) {
-                alert("Teaching activity must finish before midnight.");
-                return false;
-            }
-
-            upsert("lectures", {
-                id: id || uid(),
-                title: data.title.trim(),
-                module: data.module,
-                type: data.type,
-                date: data.date,
-                time: data.time,
-                duration: Number(data.duration),
-                estimate: Number(data.estimate),
-                actual: lecture.actual || 0,
-                due: data.due,
-                checklist: parseChecklist(
-                    data.checklist,
-                    lecture.checklist
-                ),
-                objectives: data.objectives,
-                notes: data.notes,
-                ready: lecture.ready || false,
-                taught: lecture.taught || false
-            });
-
-            notify("Teaching activity saved.");
-        }
+    const pendingConsultations = state.consultations.filter(
+        c => c.status === "Pending"
     );
-}
 
-function lectureCard(lecture) {
-    const checks = lecture.checklist || [];
+    const awaiting = state.assessments.reduce(
+        (sum, a) => sum + a.submitted - a.marked, 0
+    );
 
-    const percent = lecture.ready
-        ? 100
-        : checks.length
-            ? checks.filter(item => item.done).length / checks.length * 100
-            : 0;
+    const work = active.reduce(
+        (sum, t) => sum + remaining(t), 0
+    ) / 60;
+
+    const research = moduleStats("Research");
+
+    const dueThisWeek = active.filter(
+        t => daysLeft(t.due) <= 7
+    ).reduce(
+        (sum, t) => sum + remaining(t), 0
+    ) / 60;
+
+    const capacity = Array.from(
+        { length: 7 },
+        (_, i) => availableCapacity(addDays(today(), i))
+    ).reduce((a, b) => a + b, 0) / 60;
 
     return `
-        <article class="record-card
-            ${lecture.ready ? "completed" : ""}">
 
-            <div class="record-top">
-                <div>
-                    <div class="small muted">
-                        ${e(moduleName(lecture.module))}
-                        · ${e(lecture.type)}
+        <div class="professor-actions">
+
+            ${button("+ Add task", "editTask()", "primary")}
+
+            ${button("+ Schedule meeting", "eventForm()")}
+
+            ${button("Generate work plan", "generateAndOpen()")}
+
+            ${button("Customise dashboard", "go('Settings')")}
+
+        </div>
+
+        <div class="stat-grid">
+
+            ${stat("Urgent responsibilities",
+                urgentTasks().length, "Require immediate attention")}
+
+            ${stat("Outstanding tasks",
+                active.length, work.toFixed(1) + "h estimated work")}
+
+            ${stat("Awaiting marking",
+                awaiting, "Assessment submissions")}
+
+            ${stat("Consultation requests",
+                pendingConsultations.length, "Awaiting response")}
+
+        </div>
+
+        <div class="dashboard-grid">
+
+            <div>
+
+                ${settings.tasks ? panel(
+                    "Priority responsibilities",
+
+                    active.slice(0, 4)
+                        .map(dashboardTask).join("") ||
+
+                    empty("No outstanding tasks.")
+                ) : ""}
+
+                ${settings.research ? panel(
+                    "Research workload",
+
+                    `<div class="module-metrics">
+
+                        <div>
+                            <strong>${research.remaining.toFixed(1)}h</strong>
+                            <small>Remaining work</small>
+                        </div>
+
+                        <div>
+                            <strong>${research.logged.toFixed(1)}h</strong>
+                            <small>Recorded research</small>
+                        </div>
+
+                        <div>
+                            <strong>${research.complete}/${research.total}</strong>
+                            <small>Tasks completed</small>
+                        </div>
+
                     </div>
 
-                    <div class="record-title">${e(lecture.title)}</div>
-                </div>
+                    ${progress(research.completion)}
 
-                ${lecture.taught
-                    ? badge("Delivered", "green")
-                    : lecture.ready
-                        ? badge("Ready", "green")
-                        : badge("Preparation required", "orange")}
-            </div>
+                    <div class="toolbar" style="margin-top:14px;margin-bottom:0">
 
-            <div class="record-meta">
-                <span>${formatDate(lecture.date)} · ${e(lecture.time)}</span>
-                <span>Teaching: ${lecture.duration} min</span>
-                <span>Preparation: ${hours(lecture.estimate)}</span>
-                <span>Prepare by ${formatDate(lecture.due)}</span>
-            </div>
+                        ${button("Research tasks",
+                            "openModuleTasks('Research')")}
 
-            <div class="small muted">
-                Preparation progress — ${Math.round(percent)}%
-            </div>
+                        ${button("Start focus session",
+                            "openResearchFocus()", "primary")}
 
-            ${progress(percent)}
-
-            ${checklist(checks, "lectures", lecture.id)}
-
-            ${lecture.objectives
-                ? `<p class="notes">
-                    <strong>Learning objectives</strong><br>
-                    ${e(lecture.objectives)}
-                   </p>`
-                : ""}
-
-            <p class="notes">${e(lecture.notes)}</p>
-
-            <div class="record-actions">
-
-                ${button(lecture.ready ? "Reopen preparation" : "Mark ready",
-                    `ready-lecture:${lecture.id}`, "primary")}
-
-                ${button(lecture.taught ? "Undo delivered" : "Mark delivered",
-                    `deliver-lecture:${lecture.id}`)}
-
-                ${button("Edit", `edit-lecture:${lecture.id}`)}
-
-                ${button("Delete",
-                    `delete:lectures:${lecture.id}`, "danger")}
+                    </div>`
+                ) : ""}
 
             </div>
 
-        </article>
+            <div>
+
+                ${settings.schedule ? panel(
+                    "Upcoming commitments",
+
+                    schedulePreview() +
+
+                    `<div style="margin-top:14px">
+
+                        ${button("Open calendar", "go('Calendar')")}
+
+                    </div>`
+                ) : ""}
+
+                ${settings.workload ? panel(
+                    "Workload this week",
+
+                    `<div class="row between">
+                        <small>Work due within seven days</small>
+                        <strong>${dueThisWeek.toFixed(1)}h</strong>
+                    </div>
+
+                    <div class="row between" style="margin:10px 0">
+                        <small>Available work capacity</small>
+                        <strong>${capacity.toFixed(1)}h</strong>
+                    </div>
+
+                    ${progress(
+                        capacity ? dueThisWeek / capacity * 100 :
+                        (dueThisWeek ? 100 : 0),
+
+                        dueThisWeek > capacity ? "#c44f60" : "#559b74"
+                    )}
+
+                    <p style="margin-top:12px">
+
+                        <span class="tag ${
+                            dueThisWeek > capacity ? "urgent" : "success"
+                        }">
+
+                            ${dueThisWeek > capacity
+                                ? "Workload exceeds estimated capacity"
+                                : "Workload fits estimated capacity"}
+
+                        </span>
+
+                    </p>
+
+                    ${button("Open Smart Planner",
+                        "go('Smart Planner')", "compact")}`
+                ) : ""}
+
+                ${settings.consultations ? panel(
+                    "Consultation requests",
+
+                    pendingConsultations.slice(0, 3).map(c => `
+
+                        <div class="item">
+
+                            <strong>${esc(c.student)}</strong>
+
+                            <div><small>${esc(c.module)} · ${fmt(c.date)}</small></div>
+
+                            <p>${esc(c.topic)}</p>
+
+                            ${action("Review request",
+                                "openConsultation", [c.id], "compact")}
+
+                        </div>
+
+                    `).join("") || empty("No pending requests.")
+                ) : ""}
+
+            </div>
+
+        </div>
+
+        ${settings.modules ? panel(
+
+            "Teaching modules",
+
+            `<div class="dashboard-module-grid">
+                ${modules.map(moduleCard).join("")}
+            </div>`
+
+        ) : ""}
+
     `;
 }
 
-function renderTeaching() {
-    const total = state.lectures.length;
-    const delivered = state.lectures.filter(item => item.taught).length;
-    const ready = state.lectures.filter(item => item.ready).length;
+
+/* ==================================================
+   TASK MANAGER
+================================================== */
+
+function taskTable(tasks, done = false) {
+
+    if (!tasks.length) return empty("No tasks to display.");
+
+    return table(
+
+        ["Responsibility", "Deadline", "Priority",
+         "Progress", "Remaining", "Actions"],
+
+        tasks.map(t => `
+
+            <tr>
+
+                <td class="task-title">
+
+                    ${esc(t.title)}
+
+                    <small>${esc(t.module)} · ${esc(t.category)}</small>
+
+                </td>
+
+                <td>
+
+                    ${fmt(t.due)}
+
+                    <small>
+                        ${done ? "Completed" : deadlineTag(t.due)}
+                    </small>
+
+                </td>
+
+                <td>${priorityTag(t.priority)}</td>
+
+                <td>
+
+                    ${progress(t.progress)}
+
+                    <small>${t.progress}%</small>
+
+                </td>
+
+                <td>${(remaining(t) / 60).toFixed(1)}h</td>
+
+                <td>
+
+                    <div class="table-actions">
+
+                        ${action("Edit", "editTask", [t.id], "compact")}
+
+                        ${!done
+                            ? action("Complete", "completeTask", [t.id], "compact")
+                            : ""}
+
+                    </div>
+
+                </td>
+
+            </tr>
+
+        `).join(""),
+
+        "professor-task-table"
+    );
+}
+
+function taskResults() {
+
+    const filtered = state.tasks.filter(t =>
+
+        (taskFilter === "All" || t.module === taskFilter) &&
+
+        (t.title + " " + t.module + " " + t.category)
+            .toLowerCase().includes(taskSearch.toLowerCase())
+    );
+
+    const active = filtered
+        .filter(t => t.progress < 100)
+        .sort(taskOrder);
+
+    const completed = filtered
+        .filter(t => t.progress >= 100)
+        .sort((a, b) => b.due.localeCompare(a.due));
 
     return `
-        <div class="page-padding">
 
-            ${heading("Teaching activities",
-                button("Add module", "add-module") +
-                button("Add teaching activity", "add-lecture",
-                    "primary", "plus"))}
+        ${panel(
+            "Outstanding responsibilities (" + active.length + ")",
+            taskTable(active)
+        )}
 
-            <div class="stat-grid">
-                ${stat("Teaching activities", total)}
-                ${stat("Ready for teaching", ready)}
-                ${stat("Delivered activities", delivered)}
-                ${stat("Teaching progress",
-                    total ? Math.round(delivered / total * 100) + "%" : "0%")}
-            </div>
+        <details class="completed-section">
 
-            <section class="section">
-                ${heading("Teaching modules")}
+            <summary>Completed responsibilities (${completed.length})</summary>
 
-                ${state.modules.length
-                    ? state.modules.map(moduleCard).join("")
-                    : empty("No teaching modules added.")}
-            </section>
+            ${taskTable(completed, true)}
 
-            <section class="section">
-                ${heading("Lecture, tutorial and practical preparation")}
+        </details>
+    `;
+}
 
-                ${state.lectures.length
-                    ? state.lectures.map(lectureCard).join("")
-                    : empty("No teaching activities available.")}
-            </section>
+function taskManager() {
 
+    return `
+
+        <div class="toolbar">
+
+            ${button("+ Add task", "editTask()", "primary")}
+
+            <input type="search"
+                   class="search"
+                   aria-label="Search tasks"
+                   placeholder="Search responsibilities..."
+                   value="${esc(taskSearch)}"
+                   oninput="taskSearch=this.value;updateTasks()">
+
+            ${filterSelect(
+                "Filter responsibilities",
+                ["All", ...taskModules],
+                taskFilter,
+                "taskFilter=this.value;updateTasks()"
+            )}
+
+        </div>
+
+        <div id="taskResults">
+            ${taskResults()}
         </div>
     `;
 }
 
-// ======================================================
-// MARKING AND FEEDBACK
-// ======================================================
-
-function markingRemaining(item) {
-    return Math.max(0, item.submissions - item.marked);
+function updateTasks() {
+    $("taskResults").innerHTML = taskResults();
 }
 
-function markingMinutes(item) {
-    return markingRemaining(item) * item.minutesPerSubmission;
-}
+function editTask(id = "") {
 
-function markingForm(id = "") {
-    const item = getRecord("marking", id) || {};
+    const task = state.tasks.find(t => t.id === id);
 
-    openForm(
-        id ? "Edit marking workload" : "Create marking workload",
+    const f = task || {
 
-        field("Assessment name", "title", "text",
-            item.title || "", "required") +
+        title: "",
+        module: "COM136",
+        category: "Lecture preparation",
+        due: addDays(today(), 3),
+        hours: 2,
+        progress: 0,
+        priority: "Medium"
+    };
 
-        moduleField(item.module) +
+    modal(task ? "Edit responsibility" : "Add responsibility", `
 
-        `<div class="field-row">
-            ${field("Submissions received", "submissions", "number",
-                item.submissions || 0, 'min="0" required')}
+        ${input("Task title", "title", "text", f.title, "required")}
 
-            ${field("Submissions marked", "marked", "number",
-                item.marked || 0, 'min="0" required')}
-        </div>` +
+        <div class="form-grid two">
 
-        field("Minutes per submission", "minutesPerSubmission", "number",
-            item.minutesPerSubmission || 20, 'min="1" required') +
+            ${select("Module or area", "module", taskModules, f.module)}
 
-        field("Feedback deadline", "due", "date",
-            item.due || today(), "required") +
+            ${select("Category", "category", categories, f.category)}
 
-        textArea("Marking and moderation notes", "notes", item.notes || ""),
+            ${input("Deadline", "due", "date", f.due, "required")}
 
-        data => {
-            if (Number(data.marked) > Number(data.submissions)) {
-                alert("Marked submissions cannot exceed received submissions.");
-                return false;
-            }
+            ${input("Estimated hours", "hours", "number", f.hours,
+                'required min="0.25" max="200" step="0.25"')}
 
-            upsert("marking", {
-                id: id || uid(),
-                title: data.title.trim(),
-                module: data.module,
-                submissions: Number(data.submissions),
-                marked: Number(data.marked),
-                minutesPerSubmission: Number(data.minutesPerSubmission),
-                due: data.due,
-                actual: item.actual || 0,
-                released: item.released || false,
-                notes: data.notes
+            ${input("Completion (%)", "progress", "number", f.progress,
+                'required min="0" max="100" step="1"')}
+
+            ${select("Priority", "priority", ["High", "Medium", "Low"], f.priority)}
+
+        </div>
+
+        ${task
+            ? action("Delete task", "deleteTask", [task.id], "danger")
+            : ""}
+
+    `, v => {
+
+        if (!v.title.trim()) throw Error("Enter a task title.");
+
+        const data = {
+
+            ...v,
+
+            title: v.title.trim(),
+            hours: Number(v.hours),
+            progress: Number(v.progress)
+        };
+
+        if (task) {
+
+            Object.assign(task, data);
+
+        } else {
+
+            state.tasks.push({
+                ...data,
+                id: uid()
             });
-
-            notify("Marking workload saved.");
         }
-    );
+
+        state.sessions = state.sessions.filter(
+            s => s.done || s.task !== id
+        );
+
+        state.risks = [];
+    });
 }
 
-function markingCard(item) {
-    const remaining = markingRemaining(item);
+function completeTask(id) {
 
-    const percent = item.submissions
-        ? Math.round(item.marked / item.submissions * 100)
+    const task = state.tasks.find(t => t.id === id);
+
+    if (!task) return;
+
+    task.progress = 100;
+
+    state.sessions = state.sessions.filter(
+        s => s.done || s.task !== id
+    );
+
+    state.risks = [];
+
+    change();
+
+    notify("Responsibility completed.");
+}
+
+function deleteTask(id) {
+
+    if (!confirm("Delete this responsibility?")) return;
+
+    state.tasks = state.tasks.filter(t => t.id !== id);
+
+    state.sessions = state.sessions.filter(
+        s => s.done || s.task !== id
+    );
+
+    state.risks = [];
+
+    closeEditor();
+    change();
+}
+
+
+/* ==================================================
+   ASSESSMENT MANAGEMENT
+================================================== */
+
+function markingComplete(a) {
+
+    return a.due < today() &&
+           a.marked >= a.submitted;
+}
+
+function assessmentCard(a) {
+
+    const rate = a.submitted
+        ? Math.round(a.marked / a.submitted * 100)
         : 0;
 
-    const daily = Math.max(1, daysUntil(item.due) + 1);
-
     return `
-        <article class="record-card
-            ${remaining === 0 ? "completed" : ""}">
 
-            <div class="record-top">
-                <div>
-                    <div class="small muted">
-                        ${e(moduleName(item.module))}
-                    </div>
+        <article class="assessment-card"
+                 style="--module-color:${moduleColor(a.module)}">
 
-                    <div class="record-title">${e(item.title)}</div>
-                </div>
+            <div class="row between">
 
-                ${item.released
-                    ? badge("Feedback released", "green")
-                    : remaining === 0
-                        ? badge("Marking complete", "green")
-                        : badge("Marking pending", "orange")}
+                <span class="tag">${esc(a.module)}</span>
+
+                ${markingComplete(a)
+                    ? '<span class="tag success">Marking complete</span>'
+                    : deadlineTag(a.due)}
+
             </div>
 
-            <div class="record-meta">
-                <span>${item.marked} / ${item.submissions} marked</span>
-                <span>${remaining} remaining</span>
-                <span>Feedback due ${formatDate(item.due)}</span>
-            </div>
+            <h3>${esc(a.title)}</h3>
 
-            ${progress(percent)}
+            <div class="assessment-deadlines">
 
-            <p class="small muted">${percent}% marked</p>
-
-            <div class="two-columns">
                 <div>
-                    <strong>${hours(markingMinutes(item))}</strong>
-                    <p class="small muted">Remaining workload</p>
+
+                    <small>Submission deadline</small>
+
+                    <strong>${fmt(a.due)}</strong>
+
                 </div>
 
                 <div>
-                    <strong>${Math.ceil(remaining / daily)}</strong>
-                    <p class="small muted">Submissions per calendar day</p>
+
+                    <small>Marking deadline</small>
+
+                    <strong>${fmt(a.markingDue)}</strong>
+
                 </div>
+
             </div>
 
-            <p class="notes">${e(item.notes)}</p>
+            <div class="assessment-progress">
 
-            <div class="record-actions">
+                <div class="row between">
 
-                ${button("Record marking", `record-marking:${item.id}`,
-                    "primary")}
+                    <small>Submissions received</small>
 
-                ${button("Release feedback", `release-feedback:${item.id}`)}
+                    <strong>${a.submitted}/${a.total}</strong>
 
-                ${button("Edit", `edit-marking:${item.id}`)}
+                </div>
 
-                ${button("Delete",
-                    `delete:marking:${item.id}`, "danger")}
+                ${progress(a.submitted / a.total * 100)}
+
+            </div>
+
+            <div class="assessment-progress">
+
+                <div class="row between">
+
+                    <small>Marking progress</small>
+
+                    <strong>${a.marked}/${a.submitted}</strong>
+
+                </div>
+
+                ${progress(rate, "#559b74")}
+
+            </div>
+
+            <div class="row between">
+
+                <small>
+
+                    ${a.submitted - a.marked} awaiting marking
+
+                </small>
+
+                <strong>
+
+                    ${a.average === null
+                        ? "Not graded"
+                        : "Average: " + a.average + "%"}
+
+                </strong>
+
+            </div>
+
+            <div class="toolbar"
+                 style="margin-top:14px;margin-bottom:0">
+
+                ${action("Update assessment",
+                    "editAssessment", [a.id], "primary compact")}
 
             </div>
 
@@ -935,593 +1720,722 @@ function markingCard(item) {
     `;
 }
 
-function recordMarking(id) {
-    const item = getRecord("marking", id);
+function assessments() {
 
-    if (!item || markingRemaining(item) === 0) {
-        notify("No submissions remaining.");
-        return;
+    const list = state.assessments.filter(a =>
+
+        assessmentFilter === "All" ||
+        a.module === assessmentFilter
+    );
+
+    const active = list.filter(a => !markingComplete(a))
+        .sort((a, b) =>
+            a.markingDue.localeCompare(b.markingDue)
+        );
+
+    const completed = list.filter(markingComplete);
+
+    return `
+
+        <div class="toolbar">
+
+            ${button("+ Add assessment", "editAssessment()", "primary")}
+
+            ${filterSelect(
+                "Filter assessments",
+                ["All", ...moduleOptions],
+                assessmentFilter,
+                "assessmentFilter=this.value;render()"
+            )}
+
+        </div>
+
+        <div class="stat-grid">
+
+            ${stat("Active assessments", active.length)}
+
+            ${stat("Awaiting marking",
+                list.reduce((sum, a) => sum + a.submitted - a.marked, 0))}
+
+            ${stat("Completed marking", completed.length)}
+
+            ${stat("Modules", assessmentFilter === "All" ? 4 : 1)}
+
+        </div>
+
+        ${panel("Upcoming deadlines and outstanding marking", `
+
+            <div class="assessment-grid">
+                ${active.map(assessmentCard).join("")}
+            </div>
+
+            ${!active.length ? empty("No outstanding assessments.") : ""}
+
+        `)}
+
+        <details class="completed-section">
+
+            <summary>Completed assessments (${completed.length})</summary>
+
+            <div class="details-body assessment-grid">
+
+                ${completed.map(assessmentCard).join("")}
+
+            </div>
+
+        </details>
+    `;
+}
+
+function editAssessment(id = "") {
+
+    const assessment = state.assessments.find(a => a.id === id);
+
+    const f = assessment || {
+
+        title: "",
+        module: "COM136",
+        due: addDays(today(), 7),
+        markingDue: addDays(today(), 14),
+        total: 32,
+        submitted: 0,
+        marked: 0,
+        average: ""
+    };
+
+    modal(
+        assessment ? "Update assessment" : "Add assessment",
+
+        `
+
+        ${input("Assessment title", "title", "text", f.title, "required")}
+
+        ${select("Module", "module", moduleOptions, f.module)}
+
+        <div class="form-grid two">
+
+            ${input("Submission deadline", "due", "date", f.due, "required")}
+
+            ${input("Marking deadline", "markingDue", "date", f.markingDue, "required")}
+
+            ${input("Expected submissions", "total", "number", f.total,
+                'required min="1" max="10000"')}
+
+            ${input("Received submissions", "submitted", "number", f.submitted,
+                'required min="0"')}
+
+            ${input("Marked submissions", "marked", "number", f.marked,
+                'required min="0"')}
+
+            ${input("Average marked grade (%)", "average", "number", f.average ?? "",
+                'min="0" max="100" step="0.1"')}
+
+        </div>
+
+        `,
+
+        v => {
+
+            if (!v.title.trim()) {
+                throw Error("Enter an assessment title.");
+            }
+
+            const total = Number(v.total);
+            const submitted = Number(v.submitted);
+            const marked = Number(v.marked);
+
+            if (submitted > total || marked > submitted) {
+                throw Error("Marking and submission counts are inconsistent.");
+            }
+
+            if (v.markingDue < v.due) {
+                throw Error("Marking deadline cannot precede submission deadline.");
+            }
+
+            if (v.average !== "" && marked === 0) {
+                throw Error("Enter marks only after submissions have been marked.");
+            }
+
+            const data = {
+
+                ...v,
+
+                title: v.title.trim(),
+
+                total,
+                submitted,
+                marked,
+
+                average: v.average === "" ? null : Number(v.average)
+            };
+
+            if (assessment) {
+
+                Object.assign(assessment, data);
+
+            } else {
+
+                state.assessments.push({
+                    ...data,
+                    id: uid()
+                });
+            }
+        }
+    );
+}
+
+
+/* ==================================================
+   CALENDAR AND SCHEDULE
+================================================== */
+
+function timedEvents(date) {
+
+    const regular = state.events.filter(e =>
+        e.date === date
+    );
+
+    const consultations = state.consultations
+        .filter(c =>
+            c.date === date && c.status === "Accepted"
+        )
+        .map(c => ({
+
+            id: c.id,
+            title: "Consultation: " + c.student,
+            module: c.module,
+            type: "Consultation",
+            date: c.date,
+            start: c.start,
+            end: c.end,
+            consultation: true
+        }));
+
+    return [...regular, ...consultations];
+}
+
+function calendarItems(date) {
+
+    const assessments = state.assessments.flatMap(a => [
+
+        ...(a.due === date ? [{
+            title: a.title + " — Submission",
+            type: "Assessment",
+            date
+        }] : []),
+
+        ...(a.markingDue === date ? [{
+            title: a.title + " — Marking deadline",
+            type: "Assessment",
+            date
+        }] : [])
+
+    ]);
+
+    const deadlines = pendingTasks()
+        .filter(t => t.due === date)
+        .map(t => ({
+
+            title: t.title,
+            type: "Assessment",
+            date
+        }));
+
+    const sessions = state.sessions
+        .filter(s => s.date === date)
+        .map(s => ({
+
+            id: s.id,
+            title: state.tasks.find(t => t.id === s.task)?.title || "Work session",
+            type: "Research",
+            date,
+            start: s.start,
+            end: s.end,
+            session: true,
+            done: s.done
+        }));
+
+    return [
+        ...timedEvents(date),
+        ...assessments,
+        ...deadlines,
+        ...sessions
+    ].sort((a, b) =>
+        (a.start || "23:59").localeCompare(b.start || "23:59")
+    );
+}
+
+function overlaps(a, b) {
+
+    return a.start < b.end &&
+           a.end > b.start;
+}
+
+function conflicts(date, start, end, exclude = "") {
+
+    const busy = [
+
+        ...timedEvents(date),
+
+        ...state.sessions.filter(s =>
+            s.date === date && !s.done
+        )
+    ];
+
+    return busy.some(e =>
+
+        e.id !== exclude &&
+
+        overlaps({ start, end }, e)
+    );
+}
+
+function eventForm(id = "") {
+
+    const event = state.events.find(e => e.id === id);
+
+    const f = event || {
+
+        title: "",
+        type: "Meeting",
+        module: "Administration",
+        date: calendarDate,
+        start: "13:00",
+        end: "14:00"
+    };
+
+    modal(event ? "Edit calendar event" : "Schedule meeting or event", `
+
+        ${input("Event title", "title", "text", f.title, "required")}
+
+        <div class="form-grid two">
+
+            ${select("Type", "type",
+                ["Meeting", "Teaching", "Research", "Personal"],
+                f.type)}
+
+            ${select("Module or area", "module", taskModules, f.module)}
+
+            ${input("Date", "date", "date", f.date, "required")}
+
+            ${input("Start", "start", "time", f.start, "required")}
+
+            ${input("End", "end", "time", f.end, "required")}
+
+        </div>
+
+        ${event
+            ? action("Remove event", "removeEvent", [event.id], "danger")
+            : ""}
+
+    `, v => {
+
+        if (!v.title.trim() || v.end <= v.start) {
+            throw Error("Enter a title and valid start and end times.");
+        }
+
+        if (conflicts(v.date, v.start, v.end, id)) {
+            throw Error("This event conflicts with another scheduled commitment.");
+        }
+
+        if (event) {
+
+            Object.assign(event, v);
+
+        } else {
+
+            state.events.push({
+                ...v,
+                id: uid()
+            });
+        }
+    });
+}
+
+function removeEvent(id) {
+
+    if (!confirm("Remove this calendar event?")) return;
+
+    state.events = state.events.filter(e => e.id !== id);
+
+    closeEditor();
+    change();
+}
+
+function dailyCalendar(date) {
+
+    const items = calendarItems(date);
+
+    return `
+
+        <div class="item">
+
+            <h3>${fmt(date)}</h3>
+
+            ${items.map(e => `
+
+                <div class="row between"
+                     style="padding:8px 0">
+
+                    <div>
+
+                        <span class="tag event-${e.type.toLowerCase()}">
+
+                            ${e.start
+                                ? e.start + "–" + e.end
+                                : "Deadline"}
+
+                        </span>
+
+                        ${esc(e.title)}
+
+                        ${e.done ? " ✓" : ""}
+
+                    </div>
+
+                    ${e.id && !e.consultation && !e.session
+
+                        ? action("Edit", "eventForm", [e.id], "compact")
+
+                        : e.consultation
+
+                            ? action("View", "openConsultation", [e.id], "compact")
+
+                            : ""
+                    }
+
+                </div>
+
+            `).join("") || empty("No commitments.")}
+
+        </div>
+    `;
+}
+
+function pickDate(date) {
+
+    calendarDate = date;
+    calendarView = "Day";
+
+    render();
+}
+
+function shiftCalendar(amount) {
+
+    const d = new Date(calendarDate + "T12:00:00");
+
+    if (calendarView === "Month") {
+
+        d.setDate(1);
+        d.setMonth(d.getMonth() + amount);
+
+    } else if (calendarView === "Year") {
+
+        d.setMonth(0, 1);
+        d.setFullYear(d.getFullYear() + amount);
+
+    } else {
+
+        d.setDate(
+            d.getDate() +
+            amount * (calendarView === "Week" ? 7 : 1)
+        );
     }
 
-    openForm(
-        "Record completed marking",
+    calendarDate = dateString(d);
 
-        field("Submissions marked", "count", "number",
-            1, `min="1" max="${markingRemaining(item)}" required`) +
-
-        field("Actual time spent (minutes)", "minutes", "number",
-            item.minutesPerSubmission, 'min="1" required'),
-
-        data => {
-            item.marked += Number(data.count);
-
-            logTime(
-                "Marking",
-                item.module,
-                item.title,
-                Number(data.minutes),
-                "marking",
-                item.id
-            );
-
-            state.sessions = state.sessions.filter(
-                session => session.done
-            );
-
-            refresh();
-            notify("Marking progress updated.");
-        }
-    );
+    render();
 }
 
-function renderMarking() {
-    const total = state.marking.reduce(
-        (sum, item) => sum + item.submissions, 0
-    );
+function calendar() {
 
-    const marked = state.marking.reduce(
-        (sum, item) => sum + item.marked, 0
-    );
+    let content = "";
 
-    const minutes = state.marking.reduce(
-        (sum, item) => sum + markingMinutes(item), 0
-    );
+    if (calendarView === "Month") {
 
-    return `
-        <div class="page-padding">
+        const first = calendarDate.slice(0, 7) + "-01";
 
-            ${heading("Marking workloads",
-                button("Create marking workload", "add-marking",
-                    "primary", "plus"))}
+        const offset = (
+            new Date(first + "T12:00:00").getDay() + 6
+        ) % 7;
 
-            <div class="stat-grid">
-                ${stat("Submissions received", total)}
-                ${stat("Submissions marked", marked)}
-                ${stat("Awaiting marking", total - marked)}
-                ${stat("Remaining marking time", hours(minutes))}
+        content = `
+
+            <div class="calendar">
+
+                ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                    .map(d => `<small>${d}</small>`).join("")}
+
+                ${Array.from({ length: 42 }, (_, i) => {
+
+                    const date = addDays(first, i - offset);
+
+                    const items = calendarItems(date);
+
+                    return `
+
+                        <button
+
+                            class="day
+                                ${date === today() ? "today" : ""}
+                                ${date.slice(0, 7) !== calendarDate.slice(0, 7)
+                                    ? "outside" : ""}"
+
+                            onclick="pickDate('${date}')">
+
+                            ${Number(date.slice(-2))}
+
+                            ${items.slice(0, 3).map(e => `
+
+                                <span class="calendar-event event-${e.type.toLowerCase()}">
+                                    ${esc(e.title)}
+                                </span>
+
+                            `).join("")}
+
+                            ${items.length > 3
+                                ? `<small>+${items.length - 3} more</small>`
+                                : ""}
+
+                        </button>
+
+                    `;
+                }).join("")}
+
             </div>
+        `;
 
-            <div class="section">
-                ${heading("Assessment marking")}
+    } else if (calendarView === "Year") {
 
-                ${state.marking.length
-                    ? state.marking.map(markingCard).join("")
-                    : empty("No marking workloads available.")}
+        content = `
+
+            <div class="grid">
+
+                ${Array.from({ length: 12 }, (_, i) => {
+
+                    const date = calendarDate.slice(0, 4) + "-" +
+                        String(i + 1).padStart(2, "0") + "-01";
+
+                    return button(
+                        new Date(date + "T12:00:00")
+                            .toLocaleDateString("en-GB", { month: "long" }),
+
+                        `calendarDate='${date}';calendarView='Month';render()`
+                    );
+
+                }).join("")}
+
             </div>
+        `;
 
-            <div class="panel">
-                <h2>Intelligent marking scheduler</h2>
+    } else if (calendarView === "Week") {
 
-                <p class="muted">
-                    Distribute remaining marking responsibilities
-                    across your available working hours.
-                </p>
+        content = Array.from(
+            { length: 7 },
+            (_, i) => dailyCalendar(addDays(calendarDate, i))
+        ).join("");
 
-                ${button("Generate marking and workload plan",
-                    "generate-plan", "primary")}
-            </div>
+    } else {
+
+        content = dailyCalendar(calendarDate);
+    }
+
+    const heading = calendarView === "Year"
+
+        ? calendarDate.slice(0, 4)
+
+        : calendarView === "Month"
+
+            ? new Date(calendarDate + "T12:00:00")
+                .toLocaleDateString(
+                    "en-GB",
+                    { month: "long", year: "numeric" }
+                )
+
+            : fmt(calendarDate);
+
+    return panel("Unified calendar", `
+
+        <div class="toolbar">
+
+            ${["Year", "Month", "Week", "Day"].map(v =>
+
+                button(
+                    v,
+                    `calendarView='${v}';render()`,
+                    v === calendarView ? "primary" : ""
+                )
+
+            ).join("")}
+
+            ${button("Today", "calendarDate=today();render()")}
+
+            ${button("+ Event", "eventForm()", "primary")}
+
+            ${button("Import calendar", "importCalendarForm()")}
 
         </div>
-    `;
-}
 
-// ======================================================
-// STUDENT SUPPORT
-// ======================================================
+        <div class="row between">
 
-function appointmentForm(id = "") {
-    const item = getRecord("appointments", id) || {};
+            ${button("‹ Previous", "shiftCalendar(-1)")}
 
-    openForm(
-        id ? "Edit appointment" : "Schedule appointment",
+            <strong>${heading}</strong>
 
-        field("Appointment title", "title", "text",
-            item.title || "", "required") +
-
-        field("Student reference", "student", "text",
-            item.student || "") +
-
-        moduleField(item.module) +
-
-        selectField("Appointment type", "type", [
-            { value: "Academic support", label: "Academic support" },
-            { value: "Office hours", label: "Office hours" },
-            { value: "Assignment support", label: "Assignment support" },
-            { value: "Progress review", label: "Progress review" }
-        ], item.type || "Academic support") +
-
-        `<div class="field-row">
-            ${field("Date", "date", "date",
-                item.date || today(), "required")}
-
-            ${field("Time", "time", "time",
-                item.time || "10:00", "required")}
-        </div>` +
-
-        field("Duration (minutes)", "duration", "number",
-            item.duration || 30, 'min="1" required') +
-
-        field("Follow-up date", "followUp", "date",
-            item.followUp || "") +
-
-        textArea("Appointment notes", "notes", item.notes || ""),
-
-        data => {
-            if (
-                timeMinutes(data.time) + Number(data.duration) > 1440
-            ) {
-                alert("Appointment must finish before midnight.");
-                return false;
-            }
-
-            upsert("appointments", {
-                id: id || uid(),
-                title: data.title.trim(),
-                student: data.student,
-                module: data.module,
-                type: data.type,
-                date: data.date,
-                time: data.time,
-                duration: Number(data.duration),
-                followUp: data.followUp,
-                notes: data.notes,
-                done: item.done || false,
-                followedUp: item.followedUp || false
-            });
-
-            notify("Appointment saved.");
-        }
-    );
-}
-
-function appointmentCard(item) {
-    return `
-        <article class="record-card
-            ${item.done ? "completed" : ""}">
-
-            <div class="record-top">
-                <div>
-                    <div class="small muted">
-                        ${e(moduleName(item.module))} · ${e(item.type)}
-                    </div>
-
-                    <div class="record-title">${e(item.title)}</div>
-                </div>
-
-                ${item.done
-                    ? badge("Completed", "green")
-                    : badge("Scheduled")}
-            </div>
-
-            <div class="record-meta">
-                <span>${formatDate(item.date)} · ${e(item.time)}</span>
-                <span>${item.duration} minutes</span>
-                ${item.student
-                    ? `<span>${e(item.student)}</span>` : ""}
-            </div>
-
-            ${item.followUp
-                ? `<p class="small">
-                    Follow-up: ${formatDate(item.followUp)}
-                    ${item.followedUp ? " — Completed" : ""}
-                   </p>`
-                : ""}
-
-            <p class="notes">${e(item.notes)}</p>
-
-            <div class="record-actions">
-
-                ${button(item.done ? "Reopen" : "Complete appointment",
-                    `complete-appointment:${item.id}`, "primary")}
-
-                ${item.followUp
-                    ? button("Complete follow-up",
-                        `complete-followup:${item.id}`) : ""}
-
-                ${button("Edit", `edit-appointment:${item.id}`)}
-
-                ${button("Delete",
-                    `delete:appointments:${item.id}`, "danger")}
-
-            </div>
-
-        </article>
-    `;
-}
-
-function renderSupport() {
-    return `
-        <div class="page-padding">
-
-            ${heading("Student appointments",
-                button("Schedule appointment", "add-appointment",
-                    "primary", "plus"))}
-
-            <div class="stat-grid">
-                ${stat("Scheduled appointments",
-                    state.appointments.filter(item => !item.done).length)}
-
-                ${stat("Completed appointments",
-                    state.appointments.filter(item => item.done).length)}
-
-                ${stat("Pending follow-ups",
-                    state.appointments.filter(item =>
-                        item.followUp && !item.followedUp
-                    ).length)}
-
-                ${stat("Upcoming support time",
-                    hours(state.appointments
-                        .filter(item => !item.done && item.date >= today())
-                        .reduce((sum, item) => sum + item.duration, 0)))}
-            </div>
-
-            ${state.appointments.length
-                ? state.appointments.map(appointmentCard).join("")
-                : empty("No student appointments scheduled.")}
+            ${button("Next ›", "shiftCalendar(1)")}
 
         </div>
-    `;
+
+        <div class="calendar-legend">
+
+            ${["Teaching", "Assessment", "Meeting",
+                "Consultation", "Research", "Personal"].map(type => `
+
+                <span class="tag event-${type.toLowerCase()}">
+                    ${type}
+                </span>
+
+            `).join("")}
+
+        </div>
+
+        ${content}
+
+        <p class="prototype-note">
+            Academic deadlines, meetings, personal commitments,
+            consultations and generated work sessions appear
+            in the same calendar.
+        </p>
+    `);
 }
 
-// ======================================================
-// ASSESSMENT PLANNING
-// ======================================================
 
-function assessmentForm(id = "") {
-    const item = getRecord("assessments", id) || {};
+/* ==================================================
+   PERSONAL CALENDAR IMPORT
+================================================== */
 
-    openForm(
-        id ? "Edit assessment" : "Plan assessment",
+function importCalendarForm() {
 
-        field("Assessment title", "title", "text",
-            item.title || "", "required") +
+    modal("Import personal calendar", `
 
-        moduleField(item.module) +
+        <p>
+            Import a CSV containing your personal commitments
+            or an exported schedule converted to the format below.
+        </p>
 
-        selectField("Assessment type", "type", [
-            { value: "Coursework", label: "Coursework" },
-            { value: "Test", label: "Test" },
-            { value: "Examination", label: "Examination" },
-            { value: "Group project", label: "Group project" },
-            { value: "Practical", label: "Practical" }
-        ], item.type || "Coursework") +
+        <label>
 
-        `<div class="field-row">
-            ${field("Assessment weighting (%)", "weight", "number",
-                item.weight || 0, 'min="0" max="100" required')}
+            Select calendar file
 
-            ${field("Estimated student hours", "studentHours", "number",
-                item.studentHours || 1, 'min="0.5" step="0.5" required')}
-        </div>` +
+            <input type="file"
+                   id="calendarFile"
+                   accept=".csv"
+                   required>
 
-        field("Publication date", "publish", "date",
-            item.publish || today(), "required") +
+        </label>
 
-        field("Submission deadline", "due", "date",
-            item.due || today(), "required") +
+        <div class="risk-strip"
+             style="background:#f0eaf7;color:#573575">
 
-        field("Feedback deadline", "feedback", "date",
-            item.feedback || today(), "required") +
+            CSV columns: title,date,start,end
 
-        field("Preparation time (minutes)", "estimate", "number",
-            item.estimate || 60, 'min="1" required') +
+        </div>
 
-        textArea("Preparation and moderation checklist", "checklist",
-            (item.checklist || []).map(check => check.text).join("\n")) +
+        <small>
+            Example: Family appointment,2026-12-10,16:00,17:00
+        </small>
 
-        textArea("Assessment notes", "notes", item.notes || ""),
+        <p class="prototype-note">
+            This is a local calendar-import demonstration,
+            not a live Microsoft Outlook connection.
+        </p>
 
-        data => {
-            if (
-                data.publish > data.due ||
-                data.due > data.feedback
-            ) {
-                alert(
-                    "Publication, submission and feedback dates " +
-                    "must be in chronological order."
-                );
+    `, async () => {
 
-                return false;
-            }
+        const file = $("calendarFile").files[0];
 
-            upsert("assessments", {
-                id: id || uid(),
-                title: data.title.trim(),
-                module: data.module,
-                type: data.type,
-                weight: Number(data.weight),
-                studentHours: Number(data.studentHours),
-                publish: data.publish,
-                due: data.due,
-                feedback: data.feedback,
-                estimate: Number(data.estimate),
-                actual: item.actual || 0,
-                checklist: parseChecklist(
-                    data.checklist,
-                    item.checklist
-                ),
-                notes: data.notes,
-                ready: item.ready || false
-            });
+        const lines = (await file.text())
+            .replace(/^\uFEFF/, "")
+            .trim().split(/\r?\n/);
 
-            notify("Assessment plan saved.");
+        if (lines.shift().trim().toLowerCase() !==
+            "title,date,start,end") {
+
+            throw Error("CSV header must be title,date,start,end.");
         }
-    );
-}
 
-function assessmentCard(item) {
-    const clashes = state.assessments.filter(other =>
-        other.id !== item.id &&
-        other.module !== item.module &&
-        Math.abs(
-            new Date(other.due) - new Date(item.due)
-        ) <= 3 * 86400000
-    );
+        const imported = [];
 
-    return `
-        <article class="record-card
-            ${item.ready ? "completed" : ""}">
+        for (const line of lines.filter(Boolean)) {
 
-            <div class="record-top">
-                <div>
-                    <div class="small muted">
-                        ${e(moduleName(item.module))} · ${e(item.type)}
-                    </div>
+            const [title, date, start, end, ...extra] =
+                line.split(",").map(x => x.trim());
 
-                    <div class="record-title">${e(item.title)}</div>
-                </div>
+            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-                ${item.ready
-                    ? badge("Prepared", "green")
-                    : badge("Preparation pending", "orange")}
-            </div>
+            const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-            <div class="record-meta">
-                <span>Weighting: ${item.weight}%</span>
-                <span>Student workload: ${item.studentHours}h</span>
-                <span>Preparation: ${hours(item.estimate)}</span>
-            </div>
+            if (
 
-            <div class="record-meta">
-                <span>Publish: ${formatDate(item.publish)}</span>
-                <span>Due: ${formatDate(item.due)}</span>
-                <span>Feedback: ${formatDate(item.feedback)}</span>
-            </div>
+                extra.length ||
+                !title ||
+                !datePattern.test(date) ||
+                dateString(new Date(date + "T12:00:00")) !== date ||
+                !timePattern.test(start) ||
+                !timePattern.test(end) ||
+                end <= start
 
-            ${clashes.length
-                ? `<div class="warning">
-                    Potential deadline overlap with
-                    ${clashes.map(other => e(other.title)).join(", ")}.
-                    Check whether the same students take these modules.
-                   </div>`
-                : ""}
+            ) throw Error("Invalid calendar row: " + line);
 
-            ${checklist(item.checklist, "assessments", item.id)}
+            if (
 
-            <p class="notes">${e(item.notes)}</p>
+                conflicts(date, start, end) ||
 
-            <div class="record-actions">
+                imported.some(e =>
+                    e.date === date &&
+                    overlaps(e, { start, end })
+                )
 
-                ${button(item.ready ? "Reopen preparation" : "Mark prepared",
-                    `ready-assessment:${item.id}`, "primary")}
+            ) throw Error("Calendar conflict: " + title);
 
-                ${button("Create marking workload",
-                    `assessment-marking:${item.id}`)}
+            imported.push({
 
-                ${button("Edit", `edit-assessment:${item.id}`)}
-
-                ${button("Delete",
-                    `delete:assessments:${item.id}`, "danger")}
-
-            </div>
-
-        </article>
-    `;
-}
-
-function assessmentMarking(id) {
-    const assessment = getRecord("assessments", id);
-
-    if (!assessment) return;
-
-    openForm(
-        "Create marking workload",
-
-        `<p class="muted">${e(assessment.title)}</p>` +
-
-        field("Submissions received", "submissions", "number",
-            0, 'min="0" required') +
-
-        field("Minutes per submission", "minutes", "number",
-            20, 'min="1" required'),
-
-        data => {
-            upsert("marking", {
                 id: uid(),
-                assessmentId: assessment.id,
-                title: assessment.title,
-                module: assessment.module,
-                submissions: Number(data.submissions),
-                marked: 0,
-                minutesPerSubmission: Number(data.minutes),
-                due: assessment.feedback,
-                actual: 0,
-                released: false,
-                notes: ""
+
+                title,
+                date,
+                start,
+                end,
+
+                module: "Personal",
+                type: "Personal"
             });
-
-            notify("Marking workload created.");
         }
-    );
+
+        state.events.push(...imported);
+
+        notify(imported.length + " calendar events imported.");
+    });
 }
 
-function renderAssessments() {
-    return `
-        <div class="page-padding">
 
-            ${heading("Assessment planning",
-                button("Plan assessment", "add-assessment",
-                    "primary", "plus"))}
+/* ==================================================
+   SMART WORK PLANNER
+================================================== */
 
-            <div class="stat-grid">
-                ${stat("Planned assessments", state.assessments.length)}
+function availableCapacity(date) {
 
-                ${stat("Preparation pending",
-                    state.assessments.filter(item => !item.ready).length)}
+    const k = state.settings;
 
-                ${stat("Estimated student workload",
-                    state.assessments.reduce(
-                        (sum, item) => sum + item.studentHours, 0
-                    ).toFixed(1) + "h",
-                    "Combined across entered assessments")}
+    const weekday = new Date(date + "T12:00:00").getDay();
 
-                ${stat("Preparation workload",
-                    hours(state.assessments
-                        .filter(item => !item.ready)
-                        .reduce((sum, item) => sum + item.estimate, 0)))}
-            </div>
+    if (!k.days.includes(weekday)) return 0;
 
-            ${state.assessments.length
-                ? state.assessments.map(assessmentCard).join("")
-                : empty("No assessments planned.")}
+    let start = minutes(k.start);
+    const end = minutes(k.end);
 
-        </div>
-    `;
-}
-
-// ======================================================
-// SMART WORKLOAD ENGINE
-// ======================================================
-
-function getWorkload() {
-    return [
-        ...state.tasks
-            .filter(item => !item.done)
-            .map(item => ({
-                id: item.id,
-                source: "tasks",
-                title: item.title,
-                module: item.module,
-                category: item.category,
-                due: item.due,
-                minutes: Math.max(
-                    0, item.estimate - (item.actual || 0)
-                ),
-                priority: item.priority,
-                dependency: item.dependency
-            })),
-
-        ...state.lectures
-            .filter(item => !item.ready)
-            .map(item => ({
-                id: item.id,
-                source: "lectures",
-                title: "Prepare: " + item.title,
-                module: item.module,
-                category: "Lecture preparation",
-                due: item.due,
-                minutes: Math.max(
-                    0, item.estimate - (item.actual || 0)
-                ),
-                priority: "High"
-            })),
-
-        ...state.marking
-            .filter(item => markingRemaining(item) > 0)
-            .map(item => ({
-                id: item.id,
-                source: "marking",
-                title: "Mark: " + item.title,
-                module: item.module,
-                category: "Marking",
-                due: item.due,
-                minutes: markingMinutes(item),
-                priority: "High"
-            })),
-
-        ...state.assessments
-            .filter(item => !item.ready)
-            .map(item => ({
-                id: item.id,
-                source: "assessments",
-                title: "Prepare assessment: " + item.title,
-                module: item.module,
-                category: "Assessment preparation",
-                due: item.publish,
-                minutes: Math.max(
-                    0, item.estimate - (item.actual || 0)
-                ),
-                priority: "High"
-            }))
-    ].filter(item => item.minutes > 0);
-}
-
-function priorityScore(item) {
-    const priority = {
-        Low: 1,
-        Medium: 2,
-        High: 3
-    }[item.priority] || 2;
-
-    return daysUntil(item.due) * 100 - priority * 10;
-}
-
-function workingDay(date) {
-    return state.settings.workingDays.includes(date.getDay());
-}
-
-function fixedEvents(date) {
-    return [
-        ...state.lectures
-            .filter(item => item.date === date && !item.taught)
-            .map(item => ({
-                title: item.title,
-                start: timeMinutes(item.time),
-                end: timeMinutes(item.time) + item.duration
-            })),
-
-        ...state.appointments
-            .filter(item => item.date === date && !item.done)
-            .map(item => ({
-                title: item.title,
-                start: timeMinutes(item.time),
-                end: timeMinutes(item.time) + item.duration
-            }))
-    ].sort((a, b) => a.start - b.start);
-}
-
-function availableSlots(date) {
-    const settings = state.settings;
-
-    if (!workingDay(new Date(date + "T12:00:00"))) {
-        return [];
-    }
-
-    let start = timeMinutes(settings.startTime);
-    const end = timeMinutes(settings.endTime);
-
-    // Do not schedule new work in the past.
     if (date === today()) {
+
         const now = new Date();
 
         start = Math.max(
@@ -1530,1811 +2444,2387 @@ function availableSlots(date) {
         );
     }
 
-    if (start >= end) return [];
+    if (start >= end) return 0;
 
-    const reserved = [
-        ...fixedEvents(date),
+    const busy = timedEvents(date)
 
-        ...state.sessions
-            .filter(session => session.date === date && session.done)
-            .map(session => ({
-                start: session.start,
-                end: session.start + session.duration
-            }))
-    ].sort((a, b) => a.start - b.start);
+        .map(e => [
 
-    const slots = [];
-    let cursor = start;
+            Math.max(start, minutes(e.start)),
+            Math.min(end, minutes(e.end) + k.break)
 
-    reserved.forEach(event => {
-        if (event.end <= cursor || event.start >= end) return;
+        ])
 
-        if (event.start > cursor) {
-            slots.push({
-                start: cursor,
-                end: Math.min(event.start, end)
-            });
-        }
+        .filter(([a, b]) => b > a)
 
-        cursor = Math.max(cursor, event.end);
-    });
+        .sort((a, b) => a[0] - b[0]);
 
-    if (cursor < end) {
-        slots.push({ start: cursor, end });
+    let free = end - start;
+    let last = start;
+
+    for (const [a, b] of busy) {
+
+        free -= Math.max(0, b - Math.max(a, last));
+
+        last = Math.max(last, b);
     }
 
-    // Reserve time for unexpected delays.
-    let buffer = Math.ceil(
-        slots.reduce((sum, slot) => sum + slot.end - slot.start, 0)
-        * settings.buffer / 100
+    return Math.max(
+        0,
+        Math.min(k.daily * 60, free)
     );
-
-    for (let index = slots.length - 1; index >= 0; index--) {
-        const slot = slots[index];
-
-        const deduction = Math.min(
-            buffer,
-            slot.end - slot.start
-        );
-
-        slot.end -= deduction;
-        buffer -= deduction;
-    }
-
-    return slots.filter(slot => slot.end > slot.start);
-}
-
-function generateSchedule() {
-    const workload = getWorkload()
-        .sort((a, b) => priorityScore(a) - priorityScore(b));
-
-    const remaining = workload.map(item => ({ ...item }));
-
-    const generated = [];
-    const settings = state.settings;
-
-    // Generate a plan covering the next 30 calendar days.
-    for (let offset = 0; offset < 30; offset++) {
-        const date = dateKey(addDays(new Date(), offset));
-
-        const slots = availableSlots(date);
-
-        for (const slot of slots) {
-            let cursor = slot.start;
-
-            while (cursor < slot.end) {
-                const item = remaining.find(work => {
-                    if (work.minutes <= 0) return false;
-
-                    // Dependencies require actual completion.
-                    if (work.dependency) {
-                        const dependency = getRecord(
-                            "tasks",
-                            work.dependency
-                        );
-
-                        if (!dependency?.done) return false;
-                    }
-
-                    return true;
-                });
-
-                if (!item) break;
-
-                const duration = Math.min(
-                    item.minutes,
-                    settings.sessionLength,
-                    slot.end - cursor
-                );
-
-                if (duration <= 0) break;
-
-                generated.push({
-                    id: uid(),
-                    sourceId: item.id,
-                    source: item.source,
-                    title: item.title,
-                    module: item.module,
-                    category: item.category,
-                    date,
-                    start: cursor,
-                    duration,
-                    due: item.due,
-                    done: false
-                });
-
-                item.minutes -= duration;
-
-                cursor += duration + settings.breakLength;
-            }
-        }
-    }
-
-    return {
-        sessions: generated,
-        unscheduled: remaining.filter(item => item.minutes > 0)
-    };
 }
 
 function generatePlan() {
-    const result = generateSchedule();
 
-    state.sessions = [
-        ...state.sessions.filter(session => session.done),
-        ...result.sessions
-    ];
+    const k = state.settings;
 
-    save();
+    const sessions = state.sessions.filter(s => s.done);
 
-    navigate("planner");
+    const risks = [];
 
-    notify(
-        result.unscheduled.length
-            ? "Plan generated. Some work could not be scheduled."
-            : "Workload plan generated."
-    );
-}
+    for (const task of pendingTasks().sort(taskOrder)) {
 
-function getWarnings() {
-    const warnings = [];
+        let left = remaining(task);
 
-    const workload = getWorkload();
-    const preview = generateSchedule();
+        for (let i = 0; i < 60 && left > 0; i++) {
 
-    workload.forEach(item => {
-        if (daysUntil(item.due) < 0) {
-            warnings.push({
-                title: "Overdue responsibility",
-                text: item.title + " is past its deadline.",
-                critical: true
-            });
-        }
+            const date = addDays(today(), i);
 
-        if (item.dependency &&
-            !getRecord("tasks", item.dependency)?.done) {
+            if (date > task.due) break;
 
-            warnings.push({
-                title: "Task dependency",
-                text: item.title + " is waiting for another task.",
-                critical: false
-            });
-        }
+            if (!k.days.includes(
+                new Date(date + "T12:00:00").getDay()
+            )) continue;
 
-        const scheduled = preview.sessions
-            .filter(session =>
-                session.sourceId === item.id &&
-                session.date <= item.due
-            )
-            .reduce((sum, session) => sum + session.duration, 0);
+            let used = sessions
+                .filter(s => s.date === date)
+                .reduce((sum, s) => sum + s.length, 0);
 
-        if (scheduled < item.minutes && daysUntil(item.due) >= 0) {
-            warnings.push({
-                title: "Deadline risk",
-                text: item.title + " has " +
-                    hours(item.minutes - scheduled) +
-                    " that cannot currently fit before its deadline.",
-                critical: true
-            });
-        }
-    });
+            let start = minutes(k.start);
 
-    const dates = new Set([
-        ...state.lectures.map(item => item.date),
-        ...state.appointments.map(item => item.date)
-    ]);
+            const end = minutes(k.end);
 
-    dates.forEach(date => {
-        if (date < today()) return;
+            if (i === 0) {
 
-        const events = fixedEvents(date);
+                const now = new Date();
 
-        for (let i = 0; i < events.length; i++) {
-            for (let j = i + 1; j < events.length; j++) {
-                if (
-                    events[i].start < events[j].end &&
-                    events[j].start < events[i].end
-                ) {
-                    warnings.push({
-                        title: "Schedule conflict",
-                        text: events[i].title + " overlaps with " +
-                            events[j].title + " on " + formatDate(date),
-                        critical: true
-                    });
+                start = Math.max(
+                    start,
+                    now.getHours() * 60 + now.getMinutes()
+                );
+            }
+
+            for (let m = start; m < end && left > 0;) {
+
+                let length = Math.min(
+
+                    k.session,
+
+                    left,
+
+                    Math.floor(k.daily * 60 - used),
+
+                    end - m
+                );
+
+                if (length <= 0) break;
+
+                const busy = [
+
+                    ...timedEvents(date),
+
+                    ...sessions.filter(s => s.date === date)
+
+                ].map(e => [
+
+                    minutes(e.start),
+
+                    minutes(e.end) + k.break
+
+                ]).sort((a, b) => a[0] - b[0]);
+
+                const clash = busy.find(([a, b]) =>
+
+                    m < b &&
+                    m + length + k.break > a
+                );
+
+                if (clash) {
+
+                    const gap = clash[0] - m - k.break;
+
+                    if (gap >= 10) {
+
+                        length = Math.min(length, gap);
+
+                    } else {
+
+                        m = clash[1];
+                        continue;
+                    }
                 }
+
+                sessions.push({
+
+                    id: uid(),
+
+                    task: task.id,
+
+                    date,
+
+                    start: clockTime(m),
+
+                    end: clockTime(m + length),
+
+                    length,
+
+                    done: false
+                });
+
+                used += length;
+                left -= length;
+
+                m += length + k.break;
             }
         }
-    });
 
-    state.appointments.forEach(item => {
-        if (
-            item.followUp &&
-            !item.followedUp &&
-            item.followUp <= today()
-        ) {
-            warnings.push({
-                title: "Student follow-up",
-                text: "Follow-up required: " + item.title,
-                critical: false
-            });
+        if (left > 0) {
+
+            risks.push(
+
+                task.title + " — " +
+
+                (left / 60).toFixed(1) +
+
+                "h could not be scheduled before the deadline."
+            );
         }
-    });
+    }
 
-    state.sessions.forEach(session => {
-        const now = new Date();
+    state.sessions = sessions;
 
-        const end = new Date(
-            session.date + "T" +
-            timeString(session.start) + ":00"
+    state.risks = risks;
+
+    change();
+
+    notify("Personalised work plan generated.");
+}
+
+function generateAndOpen() {
+
+    generatePlan();
+
+    go("Smart Planner");
+}
+
+function recordWork(taskId, length, defaultModule = "Research") {
+
+    const task = state.tasks.find(t => t.id === taskId);
+
+    if (task && task.hours > 0) {
+
+        task.progress = Math.min(
+
+            100,
+
+            Math.round(
+                (task.progress + length / (task.hours * 60) * 100) * 10
+            ) / 10
         );
+    }
 
-        end.setMinutes(end.getMinutes() + session.duration);
+    state.logs.push({
 
-        if (!session.done && end < now) {
-            warnings.push({
-                title: "Missed work session",
-                text: session.title + " needs rescheduling.",
-                critical: false
-            });
-        }
+        id: uid(),
+
+        taskId,
+
+        title: task?.title || moduleName(defaultModule) + " focus session",
+
+        module: task?.module || defaultModule,
+
+        date: today(),
+
+        length
     });
 
-    state.modules.forEach(module => {
-        const weighting = state.assessments
-            .filter(item => item.module === module.id)
-            .reduce((sum, item) => sum + item.weight, 0);
+    if (task?.progress >= 100) {
 
-        if (weighting > 100) {
-            warnings.push({
-                title: "Assessment weighting",
-                text: module.name +
-                    " has a combined assessment weighting above 100%.",
-                critical: false
-            });
-        }
-    });
-
-    return warnings;
+        state.sessions = state.sessions.filter(
+            s => s.done || s.task !== taskId
+        );
+    }
 }
 
-function warningCard(item) {
-    return `
-        <div class="warning ${item.critical ? "critical" : ""}">
-            <strong>${e(item.title)}</strong>
-            <div>${e(item.text)}</div>
-        </div>
-    `;
-}
+function finishSession(id) {
 
-function completeSession(id) {
-    const session = getRecord("sessions", id);
+    const session = state.sessions.find(s => s.id === id);
 
     if (!session || session.done) return;
 
-    openForm(
-        "Complete work session",
+    session.done = true;
 
-        `<p>${e(session.title)}</p>` +
+    recordWork(session.task, session.length);
 
-        field("Actual minutes worked", "minutes", "number",
-            session.duration, 'min="1" required'),
+    change();
 
-        data => {
-            session.done = true;
+    notify("Work session recorded.");
+}
 
-            logTime(
-                session.category,
-                session.module,
-                session.title,
-                Number(data.minutes),
-                session.source,
-                session.sourceId
-            );
+function sessionTable(sessions) {
 
-            // Rebuild unfinished work to reflect actual progress.
-            state.sessions = state.sessions.filter(
-                item => item.done
-            );
+    if (!sessions.length) {
+        return empty("No sessions scheduled.");
+    }
 
-            const result = generateSchedule();
+    let lastDate = "";
 
-            state.sessions.push(...result.sessions);
+    const rows = sessions.slice().sort((a, b) =>
 
-            refresh();
-            notify("Work session recorded.");
+        a.date.localeCompare(b.date) ||
+
+        a.start.localeCompare(b.start)
+
+    ).map(s => {
+
+        const task = state.tasks.find(t => t.id === s.task);
+
+        let heading = "";
+
+        if (s.date !== lastDate) {
+
+            heading = `
+                <tr class="date-row">
+                    <td colspan="5">${fmt(s.date)}</td>
+                </tr>
+            `;
+
+            lastDate = s.date;
         }
+
+        return heading + `
+
+            <tr>
+
+                <td><strong>${esc(task?.title || "Work session")}</strong></td>
+
+                <td>${esc(task?.module || "General")}</td>
+
+                <td>${s.start}–${s.end}</td>
+
+                <td>${s.length} min</td>
+
+                <td>
+
+                    ${s.done
+
+                        ? '<span class="tag success">Completed</span>'
+
+                        : action("Mark done", "finishSession", [s.id], "compact")
+
+                    }
+
+                </td>
+
+            </tr>
+        `;
+
+    }).join("");
+
+    return table(
+        ["Work session", "Module", "Time", "Duration", "Status"],
+        rows
     );
 }
 
-function renderPlanner() {
-    const workload = getWorkload();
+function planner() {
 
-    const minutes = workload.reduce(
-        (sum, item) => sum + item.minutes, 0
-    );
+    const active = state.sessions.filter(s => !s.done);
 
-    const warnings = getWarnings();
+    const complete = state.sessions.filter(s => s.done);
 
-    const sessions = state.sessions
-        .filter(session => session.date >= today())
-        .sort((a, b) =>
-            a.date.localeCompare(b.date) || a.start - b.start
-        );
-
-    const dates = [...new Set(sessions.map(session => session.date))];
+    const hours = active.reduce(
+        (sum, s) => sum + s.length, 0
+    ) / 60;
 
     return `
-        <div class="page-padding">
 
-            ${heading("Personalised work schedule",
-                button("Create responsibility", "add-task") +
-                button("Generate work plan", "generate-plan",
-                    "primary", "calendar-clock"))}
+        <div class="toolbar">
 
-            <div class="stat-grid">
+            ${button("Generate / regenerate", "generatePlan()", "primary")}
 
-                ${stat("Outstanding responsibilities", workload.length)}
+            ${button("Set availability", "go('Settings')")}
 
-                ${stat("Estimated remaining workload", hours(minutes))}
+            ${button("Open calendar", "go('Calendar')")}
 
-                ${stat("Planned sessions",
-                    sessions.filter(session => !session.done).length)}
+        </div>
 
-                ${stat("Deadline and workload warnings", warnings.length)}
+        <div class="grid" style="margin-bottom:17px">
 
+            ${stat("Scheduled sessions", active.length)}
+
+            ${stat("Planned work", hours.toFixed(1) + "h")}
+
+            ${stat("Deadline risks", state.risks.length)}
+
+        </div>
+
+        ${state.risks.map(r => `
+
+            <div class="risk-strip">
+                <strong>Attention:</strong> ${esc(r)}
             </div>
 
-            ${warnings.map(warningCard).join("")}
+        `).join("")}
 
-            <section class="section">
+        ${panel("Personalised work schedule", sessionTable(active))}
 
-                ${heading("Work sessions",
-                    button("Reschedule unfinished work", "generate-plan"))}
+        <details class="completed-section">
 
-                ${dates.length
-                    ? dates.map(date => {
-                        const daily = sessions.filter(
-                            session => session.date === date
-                        );
+            <summary>Completed work sessions (${complete.length})</summary>
 
-                        return `
-                            <div class="planner-day">
+            ${sessionTable(complete)}
 
-                                <div class="day-header">
-                                    <strong>${formatDate(date)}</strong>
+        </details>
 
-                                    <span>
-                                        ${hours(daily.reduce(
-                                            (sum, session) =>
-                                                sum + session.duration, 0
-                                        ))}
-                                    </span>
-                                </div>
+        <p class="prototype-note">
 
-                                ${daily.map(session => `
-                                    <div class="session-row">
+            The planner uses deadline priority, available working
+            hours, meetings, teaching commitments and personal
+            events to recommend work sessions.
 
-                                        <div class="session-time">
-                                            ${timeString(session.start)}
-                                            –
-                                            ${timeString(
-                                                session.start + session.duration
-                                            )}
-                                        </div>
+        </p>
+    `;
+}
 
-                                        <div class="session-info">
-                                            <strong>${e(session.title)}</strong>
 
-                                            <p>
-                                                ${e(moduleName(session.module))}
-                                                · ${session.duration} min
-                                                ${session.date > session.due
-                                                    ? " · After deadline" : ""}
-                                            </p>
-                                        </div>
+/* ==================================================
+   STUDENT CONSULTATIONS
+================================================== */
 
-                                        ${session.done
-                                            ? badge("Completed", "green")
-                                            : button("Complete",
-                                                `complete-session:${session.id}`)}
+function consultationCard(c) {
 
-                                    </div>
-                                `).join("")}
+    return `
 
-                            </div>
-                        `;
-                    }).join("")
-                    : empty("Generate a work plan to schedule responsibilities.")}
+        <article class="consultation-card">
 
-            </section>
+            <div class="row between">
 
-            <section class="section">
+                <div class="row">
 
-                ${heading("Administrative and personal responsibilities")}
-
-                <div class="filters">
-
-                    <div class="search-box">
-                        <i data-lucide="search"></i>
-                        <input id="taskSearch"
-                               placeholder="Search responsibilities">
+                    <div class="student-avatar">
+                        ${esc(c.student.charAt(0))}
                     </div>
 
-                    <select id="taskFilter">
-                        <option value="all">All statuses</option>
-                        <option value="pending">Pending</option>
-                        <option value="completed">Completed</option>
-                    </select>
+                    <div>
 
-                </div>
+                        <strong>${esc(c.student)}</strong>
 
-                <div id="taskList">
-                    ${state.tasks.length
-                        ? state.tasks.map(taskCard).join("")
-                        : empty("No administrative or personal tasks.")}
-                </div>
+                        <div><small>${esc(c.module)}</small></div>
 
-            </section>
-
-        </div>
-    `;
-}
-
-function filterTasks() {
-    const search = $("taskSearch")?.value.toLowerCase() || "";
-    const status = $("taskFilter")?.value || "all";
-
-    const tasks = state.tasks.filter(task => {
-        const matchesSearch = (
-            task.title + " " + moduleName(task.module)
-        ).toLowerCase().includes(search);
-
-        const matchesStatus =
-            status === "all" ||
-            (status === "pending" && !task.done) ||
-            (status === "completed" && task.done);
-
-        return matchesSearch && matchesStatus;
-    });
-
-    $("taskList").innerHTML = tasks.length
-        ? tasks.map(taskCard).join("")
-        : empty("No matching responsibilities.");
-
-    icons();
-}
-
-// ======================================================
-// OVERVIEW DASHBOARD
-// ======================================================
-
-function renderOverview() {
-    const weekEnd = dateKey(addDays(new Date(), 6));
-
-    const lectures = state.lectures.filter(item =>
-        !item.taught &&
-        item.date >= today() &&
-        item.date <= weekEnd
-    );
-
-    const pending = state.marking.reduce(
-        (sum, item) => sum + markingRemaining(item), 0
-    );
-
-    const preparation = getWorkload()
-        .filter(item =>
-            item.category === "Lecture preparation" ||
-            item.category === "Assessment preparation"
-        )
-        .reduce((sum, item) => sum + item.minutes, 0);
-
-    const weeklyWorkload = state.sessions
-        .filter(session =>
-            !session.done &&
-            session.date >= today() &&
-            session.date <= weekEnd
-        )
-        .reduce((sum, session) => sum + session.duration, 0);
-
-    const weeklyFixed = [
-        ...state.lectures.filter(item => !item.taught),
-        ...state.appointments.filter(item => !item.done)
-    ].filter(item =>
-        item.date >= today() && item.date <= weekEnd
-    ).reduce((sum, item) => sum + item.duration, 0);
-
-    const warnings = getWarnings();
-
-    const todaySessions = state.sessions.filter(
-        item => item.date === today() && !item.done
-    );
-
-    const appointments = state.appointments.filter(
-        item => !item.done && item.date >= today()
-    );
-
-    return `
-        <div class="overview-layout">
-
-            <div class="overview-main">
-
-                ${heading("Teaching workspace",
-                    button("Create task", "add-task", "primary", "plus"))}
-
-                <div class="stat-grid">
-
-                    ${stat("Upcoming teaching activities",
-                        lectures.length, "Next seven days")}
-
-                    ${stat("Pending submissions",
-                        pending, "Awaiting marking")}
-
-                    ${stat("Preparation workload",
-                        hours(preparation), "Estimated remaining time")}
-
-                    ${stat("Weekly scheduled workload",
-                        hours(weeklyWorkload + weeklyFixed),
-                        "Planned work and fixed activities")}
-
-                </div>
-
-                <section class="section">
-
-                    ${heading("Your teaching modules",
-                        button("Add module", "add-module"))}
-
-                    ${state.modules.length
-                        ? state.modules.map(moduleCard).join("")
-                        : empty("No teaching modules added.")}
-
-                </section>
-
-                <section class="section">
-
-                    ${heading("Marking and feedback",
-                        button("View marking", "page:marking"))}
-
-                    ${state.marking.length
-                        ? state.marking
-                            .filter(item => !item.released)
-                            .slice(0, 3)
-                            .map(markingCard).join("")
-                            || empty("No pending marking tasks.")
-                        : empty("No pending marking tasks.")}
-
-                </section>
-
-                <section class="section">
-
-                    ${heading("Upcoming teaching",
-                        button("View teaching", "page:teaching"))}
-
-                    ${lectures.length
-                        ? lectures.map(lectureCard).join("")
-                        : empty("No upcoming teaching activities.")}
-
-                </section>
-
-            </div>
-
-            <aside class="overview-sidebar">
-
-                <h2>Workload overview</h2>
-
-                <section>
-
-                    <h3>Today's responsibilities</h3>
-
-                    ${todaySessions.length
-                        ? todaySessions.map(session => `
-                            <div class="record-card">
-                                <strong>${e(session.title)}</strong>
-                                <p class="small muted">
-                                    ${timeString(session.start)}
-                                    · ${session.duration} min
-                                </p>
-                            </div>
-                        `).join("")
-                        : empty("No work sessions scheduled today.")}
-
-                    ${fixedEvents(today()).map(event => `
-                        <div class="record-card">
-                            <strong>${e(event.title)}</strong>
-                            <p class="small muted">
-                                ${timeString(event.start)}
-                            </p>
-                        </div>
-                    `).join("")}
-
-                </section>
-
-                <section>
-
-                    <h3>Lecture preparation</h3>
-
-                    ${state.lectures.filter(item => !item.ready).length
-                        ? state.lectures
-                            .filter(item => !item.ready)
-                            .slice(0, 3)
-                            .map(item => `
-                                <div class="record-card">
-                                    <strong>${e(item.title)}</strong>
-                                    <p class="small muted">
-                                        Prepare by ${formatDate(item.due)}
-                                    </p>
-                                </div>
-                            `).join("")
-                        : empty("No upcoming preparation tasks.")}
-
-                </section>
-
-                <section>
-
-                    <h3>Deadline risks</h3>
-
-                    ${warnings.length
-                        ? warnings.slice(0, 4).map(warningCard).join("")
-                        : empty("No critical deadlines or workload conflicts.")}
-
-                </section>
-
-                <section>
-
-                    <h3>Student appointments</h3>
-
-                    ${appointments.length
-                        ? appointments.slice(0, 3).map(item => `
-                            <div class="record-card">
-                                <strong>${e(item.title)}</strong>
-                                <p class="small muted">
-                                    ${formatDate(item.date)}
-                                    · ${e(item.time)}
-                                </p>
-                            </div>
-                        `).join("")
-                        : empty("No appointments scheduled.")}
-
-                </section>
-
-            </aside>
-
-        </div>
-    `;
-}
-
-// ======================================================
-// FOCUS STUDIO AND TIME TRACKING
-// ======================================================
-
-let timer = {
-    duration: 25 * 60,
-    remaining: 25 * 60,
-    running: false,
-    endTime: null,
-    interval: null,
-    category: "Lecture preparation",
-    module: "",
-    source: "",
-    sourceId: "",
-    title: "Focus session"
-};
-
-function logTime(category, module, title, minutes, source, sourceId) {
-    state.history.push({
-        id: uid(),
-        category,
-        module,
-        title,
-        minutes,
-        date: today(),
-        timestamp: Date.now()
-    });
-
-    if (source && sourceId) {
-        const item = getRecord(source, sourceId);
-
-        if (item) {
-            item.actual = (item.actual || 0) + minutes;
-        }
-    }
-
-    save();
-}
-
-function timerDisplay() {
-    const minutes = Math.floor(timer.remaining / 60);
-    const seconds = timer.remaining % 60;
-
-    return String(minutes).padStart(2, "0")
-        + ":"
-        + String(seconds).padStart(2, "0");
-}
-
-function updateTimer() {
-    if ($("timerDisplay")) {
-        $("timerDisplay").textContent = timerDisplay();
-    }
-
-    if ($("startTimer")) {
-        $("startTimer").textContent =
-            timer.running ? "Pause" : "Start";
-    }
-}
-
-function setTimer(minutes) {
-    if (timer.running) {
-        notify("Pause or finish the current session first.");
-        return;
-    }
-
-    timer.duration = minutes * 60;
-    timer.remaining = timer.duration;
-    updateTimer();
-}
-
-function startTimer() {
-    if (timer.running) {
-        timer.running = false;
-
-        clearInterval(timer.interval);
-        updateTimer();
-
-        return;
-    }
-
-    if (timer.remaining <= 0) {
-        timer.remaining = timer.duration;
-    }
-
-    timer.category = $("focusCategory")?.value || timer.category;
-    timer.module = $("focusModule")?.value || "";
-
-    const selected = $("focusTask")?.value || "";
-
-    if (selected) {
-        const [source, id] = selected.split(":");
-        const item = getRecord(source, id);
-
-        timer.source = source;
-        timer.sourceId = id;
-        timer.title = item?.title || "Focus session";
-        timer.module = item?.module || "";
-    } else {
-        timer.source = "";
-        timer.sourceId = "";
-        timer.title = "Focus session";
-    }
-
-    timer.running = true;
-    timer.endTime = Date.now() + timer.remaining * 1000;
-
-    timer.interval = setInterval(() => {
-        timer.remaining = Math.max(
-            0,
-            Math.ceil((timer.endTime - Date.now()) / 1000)
-        );
-
-        updateTimer();
-
-        if (timer.remaining === 0) {
-            finishTimer(true);
-        }
-    }, 250);
-
-    updateTimer();
-}
-
-function finishTimer(automatic = false) {
-    clearInterval(timer.interval);
-
-    if (timer.running) {
-        timer.remaining = Math.max(
-            0,
-            Math.ceil((timer.endTime - Date.now()) / 1000)
-        );
-    }
-
-    const elapsed = Math.round(
-        (timer.duration - timer.remaining) / 60
-    );
-
-    timer.running = false;
-
-    if (elapsed > 0 && timer.category !== "Break") {
-        logTime(
-            timer.category,
-            timer.module,
-            timer.title,
-            elapsed,
-            timer.source,
-            timer.sourceId
-        );
-
-        state.sessions = state.sessions.filter(
-            session => session.done
-        );
-
-        save();
-    }
-
-    timer.remaining = timer.duration;
-
-    renderPage();
-
-    notify(
-        automatic
-            ? "Focus session complete. Take a short break."
-            : elapsed > 0
-                ? "Session recorded."
-                : "Timer stopped."
-    );
-}
-
-function resetTimer() {
-    clearInterval(timer.interval);
-    timer.running = false;
-    timer.remaining = timer.duration;
-    updateTimer();
-}
-
-function renderFocus() {
-    return `
-        <div class="page-padding">
-
-            <div class="panel focus-panel">
-
-                <h2>Focus session</h2>
-
-                <p class="muted">
-                    Set aside uninterrupted time for your responsibilities.
-                </p>
-
-                <div class="timer-options">
-
-                    ${button("5 min", "timer:5")}
-                    ${button("25 min", "timer:25")}
-                    ${button("50 min", "timer:50")}
-                    ${button("Break", "timer-break")}
-
-                </div>
-
-                <div class="timer-display" id="timerDisplay">
-                    ${timerDisplay()}
-                </div>
-
-                <div class="timer-actions">
-
-                    <button class="button primary"
-                            id="startTimer"
-                            data-action="start-timer">
-                        ${timer.running ? "Pause" : "Start"}
-                    </button>
-
-                    ${button("Reset", "reset-timer")}
-
-                    ${button("Finish and save", "finish-timer")}
-
-                </div>
-
-                <div class="field-row">
-
-                    ${field("Custom duration (minutes)", "customTimer",
-                        "number", Math.round(timer.duration / 60),
-                        'min="1" max="240"')}
-
-                    <div class="field">
-                        <label>Custom timer</label>
-                        ${button("Set duration", "custom-timer")}
                     </div>
 
                 </div>
 
-                <div class="field">
-                    <label for="focusCategory">Session category</label>
+                <span class="tag ${
+                    c.status === "Accepted" ? "success" :
+                    c.status === "Declined" ? "neutral" : ""
+                }">
 
-                    <select id="focusCategory">
-                        ${[
-                            "Lecture preparation",
-                            "Marking",
-                            "Assessment preparation",
-                            "Administrative",
-                            "Research",
-                            "Student support",
-                            "Personal",
-                            "Break"
-                        ].map(category => `
-                            <option ${category === timer.category
-                                ? "selected" : ""}>
-                                ${e(category)}
-                            </option>
-                        `).join("")}
-                    </select>
-                </div>
+                    ${esc(c.status)}
 
-                <div class="field">
-                    <label for="focusModule">Module</label>
+                </span>
 
-                    <select id="focusModule">
-                        <option value="">General</option>
+            </div>
 
-                        ${state.modules.map(module => `
-                            <option value="${e(module.id)}"
-                                ${timer.module === module.id
-                                    ? "selected" : ""}>
-                                ${e(module.name)}
-                            </option>
-                        `).join("")}
-                    </select>
-                </div>
+            <h3>${esc(c.topic)}</h3>
 
-                <div class="field">
-                    <label for="focusTask">Link to responsibility</label>
+            <p class="muted">
 
-                    <select id="focusTask">
+                ${fmt(c.date)}
+                · ${c.start}–${c.end}
 
-                        <option value="">Independent session</option>
+            </p>
 
-                        ${getWorkload().map(item => `
-                            <option value="${item.source}:${e(item.id)}"
-                                ${timer.sourceId === item.id
-                                    ? "selected" : ""}>
-                                ${e(item.title)}
-                            </option>
-                        `).join("")}
+            <div class="row">
 
-                    </select>
-                </div>
+                ${action("View request",
+                    "openConsultation", [c.id], "compact")}
 
-                ${button(
-                    document.body.classList.contains("distraction-free")
-                        ? "Exit distraction-free mode"
-                        : "Distraction-free mode",
-                    "toggle-focus",
-                    "secondary",
-                    "maximize"
+                ${c.status === "Pending" ? `
+
+                    ${action("Accept",
+                        "acceptConsultation", [c.id], "primary compact")}
+
+                    ${action("Decline",
+                        "declineConsultation", [c.id], "compact")}
+
+                ` : ""}
+
+            </div>
+
+        </article>
+    `;
+}
+
+function consultations() {
+
+    const pending = state.consultations.filter(c =>
+        c.status === "Pending"
+    );
+
+    const accepted = state.consultations.filter(c =>
+        c.status === "Accepted"
+    );
+
+    const declined = state.consultations.filter(c =>
+        c.status === "Declined"
+    );
+
+    return `
+
+        <div class="toolbar">
+
+            ${button("+ Schedule consultation",
+                "consultationForm()", "primary")}
+
+            ${button("+ Set availability", "availabilityForm()")}
+
+            ${button("Open calendar", "go('Calendar')")}
+
+        </div>
+
+        <div class="grid" style="margin-bottom:17px">
+
+            ${stat("Pending requests", pending.length)}
+
+            ${stat("Accepted appointments", accepted.length)}
+
+            ${stat("Availability slots",
+                state.availability.filter(a => a.date >= today()).length)}
+
+        </div>
+
+        <div class="dashboard-grid">
+
+            <div>
+
+                ${panel("Pending student requests",
+
+                    pending.map(consultationCard).join("") ||
+
+                    empty("No pending requests.")
+
+                )}
+
+                ${panel("Scheduled consultations",
+
+                    accepted.slice().sort((a, b) =>
+                        a.date.localeCompare(b.date)
+                    ).map(consultationCard).join("") ||
+
+                    empty("No scheduled consultations.")
+
                 )}
 
             </div>
 
-            <section class="section">
+            ${panel("Consultation availability",
 
-                ${heading("Recent focus and work sessions")}
+                state.availability.slice().sort((a, b) =>
+                    a.date.localeCompare(b.date)
+                ).map(a => `
 
-                ${historyTable(state.history.slice(-10).reverse())}
+                    <div class="availability-slot">
 
-            </section>
+                        <div class="row between">
 
-        </div>
-    `;
-}
+                            <strong>${fmt(a.date)}</strong>
 
-// ======================================================
-// ANALYTICS
-// ======================================================
+                            ${action("Remove",
+                                "removeAvailability", [a.id], "compact")}
 
-function historyTable(records) {
-    if (!records.length) {
-        return empty("No work sessions recorded.");
-    }
+                        </div>
 
-    return `
-        <div class="table-wrapper">
+                        <small>${a.start}–${a.end}</small>
 
-            <table>
+                    </div>
 
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Responsibility</th>
-                        <th>Category</th>
-                        <th>Module</th>
-                        <th>Duration</th>
-                    </tr>
-                </thead>
+                `).join("") || empty("No availability slots set.")
 
-                <tbody>
-
-                    ${records.map(item => `
-                        <tr>
-                            <td>${formatDate(item.date)}</td>
-                            <td>${e(item.title)}</td>
-                            <td>${e(item.category)}</td>
-                            <td>${e(moduleName(item.module))}</td>
-                            <td>${item.minutes} min</td>
-                        </tr>
-                    `).join("")}
-
-                </tbody>
-
-            </table>
+            )}
 
         </div>
-    `;
-}
 
-function barChart(data) {
-    if (!data.length) {
-        return empty("Not enough recorded activity.");
-    }
+        <details class="completed-section">
 
-    const max = Math.max(...data.map(item => item.value), 1);
+            <summary>Declined requests (${declined.length})</summary>
 
-    return data.map(item => `
-        <div class="chart-row">
+            <div class="details-body">
 
-            <span>${e(item.label)}</span>
+                ${declined.map(consultationCard).join("")}
 
-            <div class="chart-track">
-                <div class="chart-bar"
-                     style="width:${item.value / max * 100}%">
-                </div>
             </div>
 
-            <strong>${hours(item.value)}</strong>
+        </details>
 
-        </div>
-    `).join("");
+        <p class="prototype-note">
+            Consultation requests and availability are simulated
+            within the professor prototype.
+        </p>
+    `;
 }
 
-function groupHistory(records, property) {
-    const grouped = {};
+function availabilityForm() {
 
-    records.forEach(item => {
-        const key = property === "module"
-            ? moduleName(item.module)
-            : item[property];
+    modal("Set consultation availability", `
 
-        grouped[key] = (grouped[key] || 0) + item.minutes;
+        ${input("Date", "date", "date", today(), "required")}
+
+        <div class="form-grid two">
+
+            ${input("Available from", "start", "time", "14:00", "required")}
+
+            ${input("Available until", "end", "time", "16:00", "required")}
+
+        </div>
+
+    `, v => {
+
+        if (v.date < today() || v.end <= v.start) {
+            throw Error("Choose a valid future availability slot.");
+        }
+
+        state.availability.push({
+            ...v,
+            id: uid()
+        });
     });
-
-    return Object.entries(grouped).map(([label, value]) => ({
-        label,
-        value
-    }));
 }
 
-function renderAnalytics() {
-    const weekStart = dateKey(addDays(new Date(), -6));
-    const monthStart = dateKey(addDays(new Date(), -29));
+function removeAvailability(id) {
 
-    const weekly = state.history.filter(
-        item => item.date >= weekStart
+    if (!confirm("Remove this availability slot?")) return;
+
+    state.availability = state.availability.filter(
+        a => a.id !== id
     );
 
-    const monthly = state.history.filter(
-        item => item.date >= monthStart
-    );
+    change();
+}
 
-    const weeklyMinutes = weekly.reduce(
-        (sum, item) => sum + item.minutes, 0
-    );
+function consultationForm(id = "") {
 
-    const monthlyMinutes = monthly.reduce(
-        (sum, item) => sum + item.minutes, 0
-    );
+    const existing = state.consultations.find(c => c.id === id);
 
-    const goal = state.settings.weeklyGoal * 60;
+    const f = existing || {
 
-    const completed = [
-        ...state.tasks.filter(item => item.done),
-        ...state.lectures.filter(item => item.ready),
-        ...state.assessments.filter(item => item.ready)
-    ];
+        student: "",
+        module: "COM136",
+        topic: "",
+        date: today(),
+        start: "14:00",
+        end: "14:30"
+    };
 
-    const compared = completed.filter(
-        item => item.actual > 0
-    );
+    modal("Schedule student consultation", `
 
-    const estimated = compared.reduce(
-        (sum, item) => sum + item.estimate, 0
-    );
+        ${input("Student name", "student", "text", f.student, "required")}
 
-    const actual = compared.reduce(
-        (sum, item) => sum + item.actual, 0
-    );
+        ${select("Module", "module", moduleOptions, f.module)}
 
-    const marked = state.marking.reduce(
-        (sum, item) => sum + item.marked, 0
-    );
+        ${textarea("Purpose of consultation", "topic", f.topic)}
 
-    const markingActual = state.marking.reduce(
-        (sum, item) => sum + (item.actual || 0), 0
-    );
+        <div class="form-grid two">
 
-    const recommendations = [];
+            ${input("Date", "date", "date", f.date, "required")}
 
-    if (!state.history.length) {
-        recommendations.push(
-            "Record work sessions to receive workload recommendations."
-        );
-    }
+            ${input("Start", "start", "time", f.start, "required")}
 
-    if (estimated > 0 && actual > estimated * 1.2) {
-        recommendations.push(
-            "Recorded responsibilities are taking longer than estimated. " +
-            "Consider increasing future preparation estimates."
-        );
-    }
-
-    if (weeklyMinutes > goal) {
-        recommendations.push(
-            "Your recorded weekly workload exceeds your personal goal. " +
-            "Review your availability and protect break time."
-        );
-    }
-
-    if (getWarnings().some(item => item.critical)) {
-        recommendations.push(
-            "Resolve deadline risks and schedule conflicts " +
-            "before adding more responsibilities."
-        );
-    }
-
-    if (state.history.length && !recommendations.length) {
-        recommendations.push(
-            "Continue recording actual work time to improve " +
-            "future workload estimates."
-        );
-    }
-
-    return `
-        <div class="page-padding">
-
-            ${heading("Workload and productivity analytics",
-                button("Export report", "export-report", "secondary", "download"))}
-
-            <div class="stat-grid">
-
-                ${stat("Weekly recorded work",
-                    hours(weeklyMinutes), "Last seven days")}
-
-                ${stat("Monthly recorded work",
-                    hours(monthlyMinutes), "Last thirty days")}
-
-                ${stat("Completed responsibilities", completed.length)}
-
-                ${stat("Average recorded marking time",
-                    marked && markingActual
-                        ? (markingActual / marked).toFixed(1) + " min"
-                        : "—",
-                    "Based on entered marking records")}
-
-            </div>
-
-            <div class="panel">
-
-                <h2>Weekly productivity goal</h2>
-
-                <p>${hours(weeklyMinutes)} / ${hours(goal)}</p>
-
-                ${progress(goal ? weeklyMinutes / goal * 100 : 0)}
-
-            </div>
-
-            <div class="two-columns">
-
-                <div class="panel">
-
-                    <h2>Workload by category</h2>
-
-                    ${barChart(groupHistory(monthly, "category"))}
-
-                </div>
-
-                <div class="panel">
-
-                    <h2>Workload by module</h2>
-
-                    ${barChart(groupHistory(monthly, "module"))}
-
-                </div>
-
-            </div>
-
-            <div class="panel">
-
-                <h2>Estimated versus actual completion time</h2>
-
-                ${compared.length
-                    ? barChart([
-                        { label: "Estimated", value: estimated },
-                        { label: "Actual", value: actual }
-                    ])
-                    : empty("Complete responsibilities with recorded work time.")}
-
-            </div>
-
-            <div class="panel">
-
-                <h2>Personalised recommendations</h2>
-
-                ${recommendations.map(text => `
-                    <div class="notice">${e(text)}</div>
-                `).join("")}
-
-            </div>
-
-            <section class="section">
-
-                ${heading("Work history")}
-
-                ${historyTable(state.history.slice().reverse())}
-
-            </section>
+            ${input("End", "end", "time", f.end, "required")}
 
         </div>
-    `;
-}
 
-function exportReport() {
-    const rows = [
-        ["Date", "Responsibility", "Category", "Module", "Minutes"],
+    `, v => {
 
-        ...state.history.map(item => [
-            item.date,
-            item.title,
-            item.category,
-            moduleName(item.module),
-            item.minutes
-        ])
-    ];
+        if (!v.student.trim() || !v.topic.trim()) {
+            throw Error("Enter the student and consultation purpose.");
+        }
 
-    const csv = rows.map(row =>
-        row.map(value => {
-            let text = String(value);
+        if (v.end <= v.start || v.date < today()) {
+            throw Error("Choose a valid date and time.");
+        }
 
-            // Prevent spreadsheet formula injection.
-            if (/^[=+\-@\t\r]/.test(text)) {
-                text = "'" + text;
-            }
+        if (conflicts(v.date, v.start, v.end, id)) {
+            throw Error("This appointment conflicts with another commitment.");
+        }
 
-            return '"' + text.replace(/"/g, '""') + '"';
-        }).join(",")
-    ).join("\n");
+        if (existing) {
 
-    const blob = new Blob([csv], {
-        type: "text/csv;charset=utf-8;"
+            Object.assign(existing, v, {
+                status: "Accepted"
+            });
+
+        } else {
+
+            state.consultations.push({
+
+                ...v,
+
+                id: uid(),
+
+                status: "Accepted"
+            });
+        }
     });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "professor-workload-report.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
-
-    notify("Report exported.");
 }
 
-// ======================================================
-// SETTINGS AND ACCESSIBILITY
-// ======================================================
+function openConsultation(id) {
 
-function applySettings() {
-    document.body.classList.toggle(
-        "large-text",
-        state.settings.largeText
-    );
+    const c = state.consultations.find(x => x.id === id);
 
-    document.body.classList.toggle(
-        "high-contrast",
-        state.settings.highContrast
-    );
-}
+    if (!c) return;
 
-function renderSettings() {
-    const settings = state.settings;
+    modal("Consultation details", `
 
-    return `
-        <div class="page-padding">
+        <div class="row">
 
-            <form id="settingsForm" class="settings-panel">
+            <div class="student-avatar">
+                ${esc(c.student.charAt(0))}
+            </div>
 
-                <div class="panel">
+            <div>
 
-                    <h2>Working availability</h2>
+                <strong>${esc(c.student)}</strong>
 
-                    <div class="field-row">
-
-                        ${field("Working day starts", "startTime",
-                            "time", settings.startTime, "required")}
-
-                        ${field("Working day ends", "endTime",
-                            "time", settings.endTime, "required")}
-
-                    </div>
-
-                    <label>Available working days</label>
-
-                    <div class="day-options">
-
-                        ${[
-                            "Sunday", "Monday", "Tuesday",
-                            "Wednesday", "Thursday", "Friday", "Saturday"
-                        ].map((day, index) => `
-                            <label>
-                                <input type="checkbox"
-                                       name="workingDays"
-                                       value="${index}"
-                                       ${settings.workingDays.includes(index)
-                                            ? "checked" : ""}>
-                                ${day}
-                            </label>
-                        `).join("")}
-
-                    </div>
-
-                </div>
-
-                <div class="panel">
-
-                    <h2>Planning preferences</h2>
-
-                    ${field("Preferred work session length (minutes)",
-                        "sessionLength", "number", settings.sessionLength,
-                        'min="5" max="180" required')}
-
-                    ${field("Break between sessions (minutes)",
-                        "breakLength", "number", settings.breakLength,
-                        'min="0" max="60" required')}
-
-                    ${field("Unexpected delay buffer (%)",
-                        "buffer", "number", settings.buffer,
-                        'min="0" max="50" required')}
-
-                    <p class="field-help">
-                        Reserved time is excluded from automatically
-                        generated work sessions.
-                    </p>
-
-                    ${field("Weekly work goal (hours)", "weeklyGoal",
-                        "number", settings.weeklyGoal,
-                        'min="1" max="168" required')}
-
-                </div>
-
-                <div class="panel">
-
-                    <h2>Accessibility</h2>
-
-                    <div class="checklist">
-
-                        <label>
-                            <input type="checkbox"
-                                   name="largeText"
-                                   ${settings.largeText ? "checked" : ""}>
-                            Larger text
-                        </label>
-
-                        <label>
-                            <input type="checkbox"
-                                   name="highContrast"
-                                   ${settings.highContrast ? "checked" : ""}>
-                            Increased contrast
-                        </label>
-
-                    </div>
-
-                </div>
-
-                <button class="button primary" type="submit">
-                    Save preferences
-                </button>
-
-            </form>
-
-            <div class="panel settings-panel" style="margin-top:24px">
-
-                <h2>Local workspace data</h2>
-
-                <p class="muted">
-                    This prototype stores professor records locally
-                    in this browser. It is not connected to Blackboard.
-                </p>
-
-                ${button("Clear professor workspace", "clear-data", "danger")}
+                <div><small>${esc(moduleName(c.module))}</small></div>
 
             </div>
 
         </div>
-    `;
+
+        <p class="readable-text" style="margin-top:15px">
+
+            ${esc(c.topic)}
+
+        </p>
+
+        <p>${fmt(c.date)} · ${c.start}–${c.end}</p>
+
+        <p>Status: <strong>${esc(c.status)}</strong></p>
+
+        <div class="row">
+
+            ${c.status === "Pending"
+
+                ? action("Accept request",
+                    "acceptConsultation", [id], "primary")
+
+                : ""}
+
+            ${c.status !== "Declined"
+
+                ? action("Decline / cancel",
+                    "declineConsultation", [id], "danger")
+
+                : ""}
+
+            ${action("Reschedule",
+                "consultationForm", [id])}
+
+        </div>
+    `);
 }
 
-function saveSettings(event) {
-    event.preventDefault();
+function acceptConsultation(id) {
 
-    const data = new FormData(event.target);
+    const c = state.consultations.find(x => x.id === id);
 
-    const days = data.getAll("workingDays").map(Number);
+    if (!c || c.status !== "Pending") return;
 
-    if (!days.length) {
-        alert("Select at least one working day.");
+    const available = state.availability.some(a =>
+
+        a.date === c.date &&
+
+        a.start <= c.start &&
+
+        a.end >= c.end
+    );
+
+    if (!available) {
+
+        notify("This request is outside your consultation availability.");
+
         return;
     }
 
-    if (data.get("startTime") >= data.get("endTime")) {
-        alert("Working hours must end after the starting time.");
+    const now = new Date();
+
+    if (
+
+        c.date < today() ||
+
+        (c.date === today() &&
+         minutes(c.start) <= now.getHours() * 60 + now.getMinutes())
+
+    ) {
+
+        notify("This appointment time has passed. Please reschedule.");
+
+        return;
+    }
+
+    if (conflicts(c.date, c.start, c.end, c.id)) {
+
+        notify("This request conflicts with another commitment.");
+
+        return;
+    }
+
+    c.status = "Accepted";
+
+    closeEditor();
+    change();
+
+    notify("Consultation accepted and added to your calendar.");
+}
+
+function declineConsultation(id) {
+
+    const c = state.consultations.find(x => x.id === id);
+
+    if (!c) return;
+
+    if (!confirm("Decline or cancel this consultation?")) return;
+
+    c.status = "Declined";
+
+    closeEditor();
+    change();
+
+    notify("Consultation declined.");
+}
+
+
+/* ==================================================
+   ANNOUNCEMENTS
+================================================== */
+
+function announcements() {
+
+    const sorted = state.announcements.slice().sort((a, b) =>
+
+        Number(a.status !== "Draft") -
+        Number(b.status !== "Draft") ||
+
+        b.date.localeCompare(a.date)
+    );
+
+    return `
+
+        <div class="toolbar">
+
+            ${button("+ New announcement",
+                "editAnnouncement()", "primary")}
+
+        </div>
+
+        ${panel("Module announcements",
+
+            sorted.map(a => `
+
+                <article class="announcement-card">
+
+                    <div class="row between">
+
+                        <div class="row">
+
+                            <span class="tag">${esc(a.module)}</span>
+
+                            <span class="tag ${
+                                a.status === "Published" ? "success" : "neutral"
+                            }">
+
+                                ${esc(a.status)}
+
+                            </span>
+
+                        </div>
+
+                        <small>${fmt(a.date)}</small>
+
+                    </div>
+
+                    <h3>${esc(a.title)}</h3>
+
+                    <p class="announcement-message">${esc(a.message)}</p>
+
+                    <div class="row">
+
+                        ${action("Edit",
+                            "editAnnouncement", [a.id], "compact")}
+
+                        ${a.status === "Draft"
+
+                            ? action("Publish (demo)",
+                                "publishAnnouncement", [a.id], "primary compact")
+
+                            : ""}
+
+                        ${action("Delete",
+                            "deleteAnnouncement", [a.id], "danger compact")}
+
+                    </div>
+
+                </article>
+
+            `).join("") || empty("No announcements.")
+
+        )}
+
+        <p class="prototype-note">
+            Published announcements are stored locally in this
+            demonstration. They are not sent to real students.
+        </p>
+    `;
+}
+
+function editAnnouncement(id = "") {
+
+    const a = state.announcements.find(x => x.id === id);
+
+    modal(
+        a ? "Edit announcement" : "New announcement",
+
+        `
+
+        ${input("Title", "title", "text", a?.title || "", "required")}
+
+        ${select("Module", "module",
+            ["All modules", ...moduleOptions],
+            a?.module || "All modules")}
+
+        ${textarea("Announcement", "message", a?.message || "")}
+
+        ${select("Status", "status",
+            ["Draft", "Published"],
+            a?.status || "Draft")}
+
+        `,
+
+        v => {
+
+            if (!v.title.trim() || !v.message.trim()) {
+                throw Error("Enter a title and announcement.");
+            }
+
+            const data = {
+                ...v,
+                date: today()
+            };
+
+            if (a) {
+
+                Object.assign(a, data);
+
+            } else {
+
+                state.announcements.push({
+                    ...data,
+                    id: uid()
+                });
+            }
+        }
+    );
+}
+
+function publishAnnouncement(id) {
+
+    const a = state.announcements.find(x => x.id === id);
+
+    if (!a) return;
+
+    a.status = "Published";
+    a.date = today();
+
+    change();
+
+    notify("Announcement published in the local prototype.");
+}
+
+function deleteAnnouncement(id) {
+
+    if (!confirm("Delete this announcement?")) return;
+
+    state.announcements = state.announcements.filter(
+        a => a.id !== id
+    );
+
+    change();
+}
+
+
+/* ==================================================
+   AUTOMATIC IN-APP NOTIFICATIONS
+================================================== */
+
+function notifications() {
+
+    const k = state.settings;
+
+    const list = [];
+
+    if (k.taskReminders) {
+
+        urgentTasks().forEach(t => {
+
+            list.push({
+
+                id: "task-" + t.id + "-" + t.due,
+
+                title: t.title,
+
+                message: "Responsibility due " + fmt(t.due),
+
+                type: "Deadline",
+
+                page: "Task Manager"
+            });
+        });
+    }
+
+    if (k.assessmentReminders) {
+
+        state.assessments.forEach(a => {
+
+            if (daysLeft(a.due) >= 0 &&
+                daysLeft(a.due) <= k.remind) {
+
+                list.push({
+
+                    id: "assessment-" + a.id + "-" + a.due,
+
+                    title: a.title,
+
+                    message: "Assessment submission deadline: " + fmt(a.due),
+
+                    type: "Assessment",
+
+                    page: "Assessments"
+                });
+            }
+
+            if (
+
+                a.marked < a.submitted &&
+
+                daysLeft(a.markingDue) <= k.remind
+
+            ) {
+
+                list.push({
+
+                    id: "marking-" + a.id + "-" + a.markingDue,
+
+                    title: "Marking required: " + a.title,
+
+                    message: (a.submitted - a.marked) +
+                        " submissions awaiting marking.",
+
+                    type: "Marking",
+
+                    page: "Assessments"
+                });
+            }
+        });
+    }
+
+    if (k.consultationReminders) {
+
+        state.consultations.filter(c =>
+            c.status === "Pending" ||
+
+            (c.status === "Accepted" &&
+             daysLeft(c.date) >= 0 &&
+             daysLeft(c.date) <= 1)
+
+        ).forEach(c => {
+
+            list.push({
+
+                id: "consultation-" + c.id + "-" + c.status + "-" + c.date,
+
+                title: c.student + " — " + c.status,
+
+                message: c.topic + " · " + fmt(c.date),
+
+                type: "Consultation",
+
+                page: "Consultations"
+            });
+        });
+    }
+
+    if (k.announcementReminders) {
+
+        state.announcements.filter(a =>
+            a.status === "Draft" ||
+
+            (a.status === "Published" &&
+             daysLeft(a.date) >= -7 &&
+             daysLeft(a.date) <= 0)
+
+        ).forEach(a => {
+
+            list.push({
+
+                id: "announcement-" + a.id + "-" + a.status + "-" + a.date,
+
+                title: a.title,
+
+                message: a.status === "Draft"
+                    ? "Announcement awaiting publication."
+                    : "Announcement published or updated.",
+
+                type: "Announcement",
+
+                page: "Announcements"
+            });
+        });
+    }
+
+    if (k.meetingReminders) {
+
+        state.events.filter(e =>
+
+            e.type !== "Personal" &&
+
+            daysLeft(e.date) >= 0 &&
+
+            daysLeft(e.date) <= 1
+
+        ).forEach(e => {
+
+            list.push({
+
+                id: "event-" + e.id + "-" + e.date + "-" + e.start,
+
+                title: e.title,
+
+                message: fmt(e.date) + " · " + e.start,
+
+                type: e.type,
+
+                page: "Calendar"
+            });
+        });
+    }
+
+    return list;
+}
+
+function updateNotificationCount() {
+
+    const count = notifications().filter(n =>
+
+        !state.readNotifications.includes(n.id)
+
+    ).length;
+
+    $("notificationButton").textContent =
+
+        "Notifications (" + count + ")";
+}
+
+function showNotifications() {
+
+    const list = notifications();
+
+    modal("Notifications", `
+
+        <div class="toolbar">
+
+            ${button("Mark all as read", "readAllNotifications()")}
+
+        </div>
+
+        ${list.map(n => `
+
+            <div class="notification-entry ${
+                state.readNotifications.includes(n.id)
+                    ? "" : "unread"
+            }">
+
+                <span class="tag">${esc(n.type)}</span>
+
+                <h3 style="margin-top:8px">${esc(n.title)}</h3>
+
+                <p class="muted">${esc(n.message)}</p>
+
+                ${action("View",
+                    "openNotification", [n.id, n.page], "compact")}
+
+            </div>
+
+        `).join("") || empty("No new notifications.")}
+
+    `);
+}
+
+function openNotification(id, destination) {
+
+    if (!state.readNotifications.includes(id)) {
+
+        state.readNotifications.push(id);
+    }
+
+    save();
+
+    closeEditor();
+
+    go(destination);
+}
+
+function readAllNotifications() {
+
+    state.readNotifications = [
+
+        ...new Set([
+
+            ...state.readNotifications,
+
+            ...notifications().map(n => n.id)
+
+        ])
+
+    ];
+
+    save();
+
+    updateNotificationCount();
+
+    showNotifications();
+}
+
+
+/* ==================================================
+   FOCUS STUDIO
+================================================== */
+
+let duration = 25;
+let seconds = duration * 60;
+
+let timer = null;
+let endAt = 0;
+
+let focusTask = "";
+let focusArea = "Research";
+let onBreak = false;
+
+function updateClock() {
+
+    if ($("clock")) {
+
+        $("clock").textContent = clockTime(seconds);
+    }
+
+    if ($("timerRing")) {
+
+        const elapsed =
+
+            (1 - seconds / (duration * 60)) * 100;
+
+        $("timerRing").style.setProperty(
+
+            "--timer-progress",
+
+            Math.max(0, elapsed) + "%"
+        );
+    }
+}
+
+function tick() {
+
+    if (timer === null) return;
+
+    seconds = Math.max(
+
+        0,
+
+        Math.ceil((endAt - Date.now()) / 1000)
+    );
+
+    updateClock();
+
+    if (seconds === 0) {
+
+        clearInterval(timer);
+
+        timer = null;
+
+        if (!onBreak) {
+
+            recordWork(focusTask, duration, focusArea);
+        }
+
+        save();
+
+        notify(onBreak
+
+            ? "Break completed."
+
+            : "Focus session completed. Work time recorded."
+        );
+
+        render();
+    }
+}
+
+function startTimer() {
+
+    if (timer !== null) return;
+
+    if (seconds === 0) seconds = duration * 60;
+
+    endAt = Date.now() + seconds * 1000;
+
+    timer = setInterval(tick, 250);
+
+    render();
+}
+
+function pauseTimer() {
+
+    if (timer !== null) {
+
+        tick();
+
+        clearInterval(timer);
+
+        timer = null;
+    }
+
+    render();
+}
+
+function setTimer(n, isBreak = false) {
+
+    clearInterval(timer);
+
+    timer = null;
+
+    duration = n;
+    seconds = n * 60;
+
+    onBreak = isBreak;
+
+    render();
+}
+
+function customTimer() {
+
+    modal(
+
+        "Custom focus session",
+
+        input("Duration (minutes)", "duration", "number",
+            duration, 'required min="1" max="180" step="1"'),
+
+        v => {
+
+            clearInterval(timer);
+
+            timer = null;
+
+            duration = Number(v.duration);
+
+            seconds = duration * 60;
+
+            onBreak = false;
+        }
+    );
+}
+
+function selectFocus(id) {
+
+    if (timer !== null ||
+        (seconds !== duration * 60 && seconds !== 0)) {
+
+        notify("Reset the timer before changing tasks.");
+
+        render();
+
+        return;
+    }
+
+    focusTask = id;
+}
+
+function selectFocusArea(area) {
+
+    if (timer !== null ||
+        (seconds !== duration * 60 && seconds !== 0)) {
+
+        notify("Reset the timer before changing the work area.");
+
+        render();
+
+        return;
+    }
+
+    focusArea = area;
+}
+
+function openResearchFocus() {
+
+    if (timer === null &&
+        (seconds === duration * 60 || seconds === 0)) {
+
+        focusTask = "";
+        focusArea = "Research";
+    }
+
+    go("Focus Studio");
+}
+
+function toggleFocusMode() {
+
+    focusMode = !focusMode;
+
+    render();
+}
+
+function recordDistraction() {
+
+    state.distractions++;
+
+    change();
+
+    notify("Distraction recorded. Return to your work.");
+}
+
+function focusStudio() {
+
+    const total = state.logs.reduce(
+        (sum, l) => sum + l.length, 0
+    ) / 60;
+
+    const research = state.logs.filter(l =>
+        l.module === "Research"
+    ).reduce(
+        (sum, l) => sum + l.length, 0
+    ) / 60;
+
+    const week = state.logs.filter(l =>
+
+        l.date >= addDays(today(), -6) &&
+
+        l.date <= today()
+
+    ).reduce(
+        (sum, l) => sum + l.length, 0
+    ) / 60;
+
+    return `
+
+        <div class="focus-grid">
+
+            <section class="panel focus-main">
+
+                <h2>Focus timer</h2>
+
+                <label>
+
+                    Select work task
+
+                    <select onchange="selectFocus(this.value)"
+                            ${timer !== null ? "disabled" : ""}>
+
+                        <option value="">General focused work</option>
+
+                        ${state.tasks.filter(t =>
+                            t.progress < 100 || t.id === focusTask
+                        ).map(t => `
+
+                            <option value="${esc(t.id)}"
+                                ${focusTask === t.id ? "selected" : ""}>
+
+                                ${esc(t.module + " · " + t.title)}
+
+                            </option>
+
+                        `).join("")}
+
+                    </select>
+
+                </label>
+
+                <label>
+
+                    Area for general focused work
+
+                    <select onchange="selectFocusArea(this.value)"
+                            ${timer !== null ? "disabled" : ""}>
+
+                        ${taskModules.map(m => `
+
+                            <option value="${esc(m)}"
+                                ${focusArea === m ? "selected" : ""}>
+
+                                ${esc(moduleName(m))}
+
+                            </option>
+
+                        `).join("")}
+
+                    </select>
+
+                </label>
+
+                <div class="focus-presets">
+
+                    ${button("Pomodoro · 25 min", "setTimer(25)",
+                        duration === 25 && !onBreak ? "primary" : "")}
+
+                    ${button("Quick · 5 min", "setTimer(5)",
+                        duration === 5 && !onBreak ? "primary" : "")}
+
+                    ${button("Deep focus · 50 min", "setTimer(50)",
+                        duration === 50 && !onBreak ? "primary" : "")}
+
+                    ${button("Break · 5 min", "setTimer(5,true)",
+                        onBreak ? "primary" : "")}
+
+                    ${button("Custom", "customTimer()")}
+
+                </div>
+
+                <div class="timer-ring" id="timerRing">
+
+                    <div class="timer-inner">
+
+                        <small>${onBreak ? "Break time" : "Focus session"}</small>
+
+                        <div class="timer" id="clock">
+
+                            ${clockTime(seconds)}
+
+                        </div>
+
+                        <small>
+
+                            ${timer !== null ? "In progress" : "Ready"}
+
+                        </small>
+
+                    </div>
+
+                </div>
+
+                <div class="timer-controls">
+
+                    ${button("Start", "startTimer()", "primary")}
+
+                    ${button("Pause", "pauseTimer()")}
+
+                    ${button("Reset", "setTimer(duration,onBreak)")}
+
+                </div>
+
+                <div class="timer-controls" style="margin-top:15px">
+
+                    ${button(
+                        focusMode
+
+                            ? "Exit distraction-free mode"
+
+                            : "Distraction-free mode",
+
+                        "toggleFocusMode()"
+                    )}
+
+                    ${button("Record distraction", "recordDistraction()")}
+
+                </div>
+
+            </section>
+
+            <div class="focus-secondary">
+
+                ${panel("Work statistics", `
+
+                    <div class="item">
+
+                        <small>Total focused work</small>
+
+                        <div class="stat-number">${total.toFixed(1)}h</div>
+
+                    </div>
+
+                    <div class="item">
+
+                        <small>Research focus time</small>
+
+                        <div class="stat-number">${research.toFixed(1)}h</div>
+
+                    </div>
+
+                    <div class="item">
+
+                        <small>Last seven days</small>
+
+                        <div class="stat-number">${week.toFixed(1)}h</div>
+
+                    </div>
+
+                    <div class="item">
+
+                        <small>Recorded distractions</small>
+
+                        <div class="stat-number">${state.distractions}</div>
+
+                    </div>
+
+                `)}
+
+            </div>
+
+        </div>
+
+        <details class="completed-section focus-history">
+
+            <summary>Focus session history (${state.logs.length})</summary>
+
+            ${table(
+
+                ["Session", "Module", "Date", "Duration"],
+
+                state.logs.slice().sort((a, b) =>
+                    b.date.localeCompare(a.date)
+                ).map(l => `
+
+                    <tr>
+
+                        <td>${esc(l.title)}</td>
+
+                        <td>${esc(l.module)}</td>
+
+                        <td>${fmt(l.date)}</td>
+
+                        <td>${l.length} min</td>
+
+                    </tr>
+
+                `).join("")
+            )}
+
+        </details>
+    `;
+}
+
+
+/* ==================================================
+   PROFESSOR ANALYTICS
+================================================== */
+
+function donut(value, color, label) {
+
+    const safe = Math.max(
+        0,
+        Math.min(100, value ?? 0)
+    );
+
+    return `
+
+        <div class="donut"
+
+             role="img"
+
+             aria-label="${esc(label)}: ${
+                value === null ? "No data" : safe.toFixed(1) + "%"
+             }"
+
+             style="
+                --chart-color:${color};
+                --chart-value:${safe}%;
+             ">
+
+            <div class="donut-center">
+
+                <strong>
+
+                    ${value === null ? "—" : safe.toFixed(1) + "%"}
+
+                </strong>
+
+                <small>${esc(label)}</small>
+
+            </div>
+
+        </div>
+    `;
+}
+
+function analyticsValue(module) {
+
+    const s = assessmentStats(module.id);
+
+    if (analyticsMetric === "Engagement") {
+
+        return module.engagement;
+    }
+
+    if (analyticsMetric === "Marking completion") {
+
+        return s.markingRate;
+    }
+
+    return s.average;
+}
+
+function analyticsCard(m) {
+
+    const s = assessmentStats(m.id);
+
+    return `
+
+        <article class="analytics-card">
+
+            <span class="tag">${m.id}</span>
+
+            <h3>${esc(m.name)}</h3>
+
+            ${donut(
+                analyticsValue(m),
+                m.color,
+                analyticsMetric
+            )}
+
+            <div class="analytics-meta">
+
+                <div>
+
+                    <strong>${m.engagement}%</strong>
+
+                    <small>Engagement</small>
+
+                </div>
+
+                <div>
+
+                    <strong>${s.awaiting}</strong>
+
+                    <small>Awaiting marking</small>
+
+                </div>
+
+            </div>
+
+            <div style="margin-top:12px">
+
+                <div class="row between">
+
+                    <small>Marking completion</small>
+
+                    <small>${s.markingRate}%</small>
+
+                </div>
+
+                ${progress(s.markingRate, m.color)}
+
+            </div>
+
+        </article>
+    `;
+}
+
+function analytics() {
+
+    const visible = modules.filter(m =>
+
+        analyticsFilter === "All" ||
+
+        analyticsFilter === m.id
+    );
+
+    const assessments = state.assessments.filter(a =>
+
+        analyticsFilter === "All" ||
+
+        a.module === analyticsFilter
+    );
+
+    const access = state.access.filter(a =>
+
+        analyticsFilter === "All" ||
+
+        a.module === analyticsFilter
+    );
+
+    const issues = access.filter(a =>
+        a.status !== "Available"
+    );
+
+    const submitted = assessments.reduce(
+        (sum, a) => sum + a.submitted, 0
+    );
+
+    const marked = assessments.reduce(
+        (sum, a) => sum + a.marked, 0
+    );
+
+    const engagement = visible.reduce(
+        (sum, m) => sum + m.engagement, 0
+    ) / visible.length;
+
+    const weakest = visible.slice()
+
+        .sort((a, b) =>
+
+            (assessmentStats(a.id).average ?? 101) -
+
+            (assessmentStats(b.id).average ?? 101)
+
+        )[0];
+
+    return `
+
+        <div class="toolbar">
+
+            ${filterSelect(
+                "Select module",
+                ["All", ...moduleOptions],
+                analyticsFilter,
+                "analyticsFilter=this.value;render()"
+            )}
+
+            ${filterSelect(
+                "Report metric",
+                ["Average grade", "Engagement", "Marking completion"],
+                analyticsMetric,
+                "analyticsMetric=this.value;render()"
+            )}
+
+        </div>
+
+        <div class="stat-grid">
+
+            ${stat("Submissions received", submitted)}
+
+            ${stat("Submissions marked", marked)}
+
+            ${stat("Average engagement", engagement.toFixed(1) + "%")}
+
+            ${stat("Reported access issues", issues.length)}
+
+        </div>
+
+        ${panel("Module performance", `
+
+            <div class="legend">
+
+                <span>
+                    Coloured segment: ${esc(analyticsMetric)}
+                </span>
+
+                <span>
+                    Grey segment: Remaining percentage
+                </span>
+
+            </div>
+
+            <div class="professor-analytics">
+
+                ${visible.map(analyticsCard).join("")}
+
+            </div>
+
+        `)}
+
+        ${panel("Performance insights", `
+
+            ${weakest && assessmentStats(weakest.id).average !== null
+
+                ? `
+
+                    <div class="analytics-insight">
+
+                        <strong>
+                            Review ${esc(moduleName(weakest.id))}
+                        </strong>
+
+                        <p>
+
+                            This module has the lowest recorded average
+                            among the selected modules. Consider
+                            additional revision materials or
+                            student consultations.
+
+                        </p>
+
+                        ${button("View consultations",
+                            "go('Consultations')", "compact")}
+
+                    </div>
+
+                ` : ""}
+
+            <div class="row between">
+
+                <div>
+
+                    <strong>${issues.length} reported student access issues</strong>
+
+                    <p class="muted">
+                        Review reported access difficulties below.
+                    </p>
+
+                </div>
+
+                ${button("Manage access records",
+                    "document.getElementById('accessSection').scrollIntoView({behavior:'smooth'})",
+                    "compact")}
+
+            </div>
+
+        `)}
+
+        <section class="panel" id="accessSection">
+
+            <div class="panel-heading">
+
+                <h2>Student access information</h2>
+
+                ${button("+ Access record", "editAccess()", "primary compact")}
+
+            </div>
+
+            ${table(
+
+                ["Student", "Module", "Reported access", "Reason", "Actions"],
+
+                access.slice().sort((a, b) =>
+
+                    Number(a.status === "Available") -
+                    Number(b.status === "Available")
+
+                ).map(a => `
+
+                    <tr>
+
+                        <td><strong>${esc(a.student)}</strong></td>
+
+                        <td>${esc(a.module)}</td>
+
+                        <td>
+
+                            <span class="access-status ${
+                                a.status === "Available"
+                                    ? "available" : "issue"
+                            }">
+
+                                ${esc(a.status)}
+
+                            </span>
+
+                        </td>
+
+                        <td>${esc(a.reason)}</td>
+
+                        <td>
+
+                            ${action("Update",
+                                "editAccess", [a.id], "compact")}
+
+                        </td>
+
+                    </tr>
+
+                `).join("")
+            )}
+
+        </section>
+
+        <details class="completed-section">
+
+            <summary>Detailed assessment outcomes</summary>
+
+            ${table(
+
+                ["Assessment", "Module", "Submitted",
+                    "Marked", "Average grade"],
+
+                assessments.map(a => `
+
+                    <tr>
+
+                        <td>${esc(a.title)}</td>
+
+                        <td>${esc(a.module)}</td>
+
+                        <td>${a.submitted}/${a.total}</td>
+
+                        <td>${a.marked}/${a.submitted}</td>
+
+                        <td>
+
+                            ${a.average === null
+                                ? "Not available"
+                                : a.average + "%"}
+
+                        </td>
+
+                    </tr>
+
+                `).join("")
+            )}
+
+        </details>
+
+        <p class="prototype-note">
+            Student engagement, enrolment counts, initial marks
+            and access information are simulated demonstration records.
+            Access records are manually maintained, not live account diagnostics.
+        </p>
+    `;
+}
+
+function editAccess(id = "") {
+
+    const record = state.access.find(a => a.id === id);
+
+    modal("Student access record", `
+
+        ${input("Student", "student", "text",
+            record?.student || "", "required")}
+
+        ${select("Module", "module", moduleOptions,
+            record?.module || "COM136")}
+
+        ${select("Reported access status", "status",
+            ["Available", "Unavailable"],
+            record?.status || "Unavailable")}
+
+        ${textarea("Reason or reported issue", "reason",
+            record?.reason || "")}
+
+    `, v => {
+
+        if (!v.student.trim() || !v.reason.trim()) {
+            throw Error("Enter the student and access information.");
+        }
+
+        if (record) {
+
+            Object.assign(record, v);
+
+        } else {
+
+            state.access.push({
+                ...v,
+                id: uid()
+            });
+        }
+    });
+}
+
+
+/* ==================================================
+   CUSTOMISABLE SETTINGS
+================================================== */
+
+function checkbox(name, title, checked) {
+
+    return `
+
+        <label class="dashboard-option">
+
+            <input type="checkbox"
+                   name="${name}"
+                   ${checked ? "checked" : ""}>
+
+            ${esc(title)}
+
+        </label>
+    `;
+}
+
+function settings() {
+
+    const k = state.settings;
+
+    return panel("Preferences", `
+
+        <form id="prefs">
+
+            <section class="setting-section">
+
+                <h3>Work availability</h3>
+
+                <div class="form-grid">
+
+                    ${input("Available from", "start", "time",
+                        k.start, "required")}
+
+                    ${input("Available until", "end", "time",
+                        k.end, "required")}
+
+                    ${input("Focused work hours per day",
+                        "daily", "number", k.daily,
+                        'required min="0.5" max="12" step="0.5"')}
+
+                </div>
+
+                <h3>Available days</h3>
+
+                <div class="day-options">
+
+                    ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                        .map((d, i) => `
+
+                            <label class="day-option">
+
+                                <input type="checkbox"
+                                       name="days"
+                                       value="${i}"
+                                       ${k.days.includes(i) ? "checked" : ""}>
+
+                                ${d}
+
+                            </label>
+
+                        `).join("")}
+
+                </div>
+
+            </section>
+
+            <section class="setting-section">
+
+                <h3>Planner and reminders</h3>
+
+                <div class="form-grid">
+
+                    ${input("Work session duration",
+                        "session", "number", k.session,
+                        'required min="10" max="120"')}
+
+                    ${input("Break duration",
+                        "break", "number", k.break,
+                        'required min="0" max="60"')}
+
+                    ${input("Reminder days before deadline",
+                        "remind", "number", k.remind,
+                        'required min="0" max="30"')}
+
+                </div>
+
+            </section>
+
+            <section class="setting-section">
+
+                <h3>Notification preferences</h3>
+
+                <div class="dashboard-options">
+
+                    ${checkbox("taskReminders",
+                        "Task deadline reminders", k.taskReminders)}
+
+                    ${checkbox("assessmentReminders",
+                        "Assessment and marking reminders", k.assessmentReminders)}
+
+                    ${checkbox("consultationReminders",
+                        "Student consultation updates", k.consultationReminders)}
+
+                    ${checkbox("announcementReminders",
+                        "Announcement updates", k.announcementReminders)}
+
+                    ${checkbox("meetingReminders",
+                        "Upcoming meetings and lectures", k.meetingReminders)}
+
+                </div>
+
+            </section>
+
+            <section class="setting-section">
+
+                <h3>Customise overview dashboard</h3>
+
+                <p class="muted">
+                    Choose which sections appear on your dashboard.
+                </p>
+
+                <div class="dashboard-options">
+
+                    ${checkbox("dashTasks",
+                        "Priority responsibilities", k.dashboard.tasks)}
+
+                    ${checkbox("dashSchedule",
+                        "Upcoming commitments", k.dashboard.schedule)}
+
+                    ${checkbox("dashWorkload",
+                        "Weekly workload", k.dashboard.workload)}
+
+                    ${checkbox("dashModules",
+                        "Teaching modules", k.dashboard.modules)}
+
+                    ${checkbox("dashResearch",
+                        "Research workload", k.dashboard.research)}
+
+                    ${checkbox("dashConsultations",
+                        "Consultation requests", k.dashboard.consultations)}
+
+                </div>
+
+            </section>
+
+            <section class="setting-section">
+
+                <h3>Accessibility</h3>
+
+                <div class="dashboard-options">
+
+                    ${checkbox("large", "Larger text", k.large)}
+
+                    ${checkbox("contrast", "High contrast", k.contrast)}
+
+                </div>
+
+            </section>
+
+            <button type="submit" class="primary">
+
+                Save preferences
+
+            </button>
+
+        </form>
+
+        <p class="prototype-note">
+            Changes are stored in this browser.
+            Notifications are generated while the JiT workspace is open.
+        </p>
+
+    `);
+}
+
+function savePreferences(e) {
+
+    e.preventDefault();
+
+    const form = new FormData(e.target);
+
+    const v = Object.fromEntries(form);
+
+    const days = form.getAll("days").map(Number);
+
+    if (v.end <= v.start) {
+
+        notify("Choose a valid working availability window.");
+
+        return;
+    }
+
+    if (!days.length) {
+
+        notify("Select at least one available day.");
+
+        return;
+    }
+
+    if (Number(v.daily) * 60 >
+        minutes(v.end) - minutes(v.start)) {
+
+        notify("Work hours exceed the available time window.");
+
         return;
     }
 
     state.settings = {
-        startTime: data.get("startTime"),
-        endTime: data.get("endTime"),
-        workingDays: days,
-        sessionLength: Number(data.get("sessionLength")),
-        breakLength: Number(data.get("breakLength")),
-        buffer: Number(data.get("buffer")),
-        weeklyGoal: Number(data.get("weeklyGoal")),
-        largeText: data.has("largeText"),
-        highContrast: data.has("highContrast")
+
+        start: v.start,
+        end: v.end,
+
+        daily: Number(v.daily),
+        session: Number(v.session),
+        break: Number(v.break),
+        remind: Number(v.remind),
+
+        days,
+
+        large: form.has("large"),
+        contrast: form.has("contrast"),
+
+        taskReminders: form.has("taskReminders"),
+
+        assessmentReminders: form.has("assessmentReminders"),
+
+        consultationReminders: form.has("consultationReminders"),
+
+        announcementReminders: form.has("announcementReminders"),
+
+        meetingReminders: form.has("meetingReminders"),
+
+        dashboard: {
+
+            tasks: form.has("dashTasks"),
+
+            schedule: form.has("dashSchedule"),
+
+            workload: form.has("dashWorkload"),
+
+            modules: form.has("dashModules"),
+
+            research: form.has("dashResearch"),
+
+            consultations: form.has("dashConsultations")
+        }
     };
 
-    state.sessions = state.sessions.filter(
-        session => session.done
-    );
+    change();
 
-    applySettings();
-    refresh();
-
-    notify("Preferences saved. Generate a new work plan.");
+    notify("Preferences saved. Regenerate your work plan to apply availability changes.");
 }
 
-// ======================================================
-// NAVIGATION AND PAGE RENDERING
-// ======================================================
 
-const renderers = {
-    overview: renderOverview,
-    planner: renderPlanner,
-    teaching: renderTeaching,
-    marking: renderMarking,
-    support: renderSupport,
-    assessments: renderAssessments,
-    focus: renderFocus,
-    analytics: renderAnalytics,
-    settings: renderSettings
-};
+/* ==================================================
+   NAVIGATION AND RENDERING
+================================================== */
 
-function navigate(page) {
-    if (!renderers[page]) return;
+function renderNavigation() {
 
-    currentPage = page;
+    const isCalendar = page === "Calendar";
 
-    if (page !== "focus") {
-        document.body.classList.remove("distraction-free");
-    }
+    $("navCalendar").classList.toggle(
+        "active", isCalendar
+    );
 
-    document.querySelectorAll(".nav-button").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.page === page
-        );
+    $("navJiT").classList.toggle(
+        "active", !isCalendar
+    );
+
+    $("jitNavigation").hidden = isCalendar;
+
+    $("jitNavigation").style.display =
+        isCalendar ? "none" : "";
+
+    $("workspaceLabel").textContent = isCalendar
+
+        ? "Professor workspace"
+
+        : "Just in Time · Professor";
+
+    document.querySelectorAll(
+        "#jitNavigation button"
+    ).forEach(b => {
+
+        const active = b.dataset.page === page;
+
+        b.classList.toggle("active", active);
+
+        if (active) {
+
+            b.setAttribute("aria-current", "page");
+
+        } else {
+
+            b.removeAttribute("aria-current");
+        }
     });
-
-    renderPage();
-    window.scrollTo(0, 0);
 }
 
-function renderPage() {
-    $("pageTitle").textContent = pageNames[currentPage];
-
-    $("currentDate").textContent =
-        new Date().toLocaleDateString("en-GB", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric"
-        });
-
-    $("pageContent").innerHTML = renderers[currentPage]();
-
-    $("notificationCount").textContent = getWarnings().length;
-
-    if ($("taskSearch")) {
-        $("taskSearch").addEventListener("input", filterTasks);
-    }
-
-    if ($("taskFilter")) {
-        $("taskFilter").addEventListener("change", filterTasks);
-    }
-
-    if ($("settingsForm")) {
-        $("settingsForm").addEventListener("submit", saveSettings);
-    }
-
-    icons();
-}
-
-function showNotifications() {
-    const warnings = getWarnings();
-
-    $("notificationList").innerHTML = warnings.length
-        ? warnings.map(warningCard).join("")
-        : empty("No notifications.");
-
-    $("notificationDialog").showModal();
-}
-
-// ======================================================
-// EVENT HANDLING
-// ======================================================
-
-document.addEventListener("click", event => {
-    const navigation = event.target.closest("[data-page]");
-
-    if (navigation) {
-        navigate(navigation.dataset.page);
-        return;
-    }
-
-    const control = event.target.closest("[data-action]");
-
-    if (!control) return;
-
-    const [action, id, extra] = control.dataset.action.split(":");
-
-    switch (action) {
-
-        case "page":
-            navigate(id);
-            break;
-
-        case "add-module":
-            moduleForm();
-            break;
-
-        case "edit-module":
-            moduleForm(id);
-            break;
-
-        case "add-task":
-            taskForm();
-            break;
-
-        case "edit-task":
-            taskForm(id);
-            break;
-
-        case "complete-task":
-            completeTask(id);
-            break;
-
-        case "add-lecture":
-            lectureForm();
-            break;
-
-        case "edit-lecture":
-            lectureForm(id);
-            break;
-
-        case "ready-lecture": {
-            const item = getRecord("lectures", id);
-
-            item.ready = !item.ready;
-
-            if (item.ready) {
-                item.checklist.forEach(check => check.done = true);
-            }
-
-            state.sessions = state.sessions.filter(
-                session => session.done
-            );
-
-            refresh();
-            break;
-        }
-
-        case "deliver-lecture": {
-            const item = getRecord("lectures", id);
-            item.taught = !item.taught;
-            refresh();
-            break;
-        }
-
-        case "add-marking":
-            markingForm();
-            break;
-
-        case "edit-marking":
-            markingForm(id);
-            break;
-
-        case "record-marking":
-            recordMarking(id);
-            break;
-
-        case "release-feedback": {
-            const item = getRecord("marking", id);
-
-            if (markingRemaining(item) > 0) {
-                notify("Complete marking before releasing feedback.");
-                return;
-            }
-
-            item.released = true;
-            refresh();
-
-            notify("Feedback recorded as released.");
-            break;
-        }
-
-        case "add-appointment":
-            appointmentForm();
-            break;
-
-        case "edit-appointment":
-            appointmentForm(id);
-            break;
-
-        case "complete-appointment": {
-            const item = getRecord("appointments", id);
-            item.done = !item.done;
-            refresh();
-            break;
-        }
-
-        case "complete-followup": {
-            const item = getRecord("appointments", id);
-            item.followedUp = true;
-            refresh();
-            break;
-        }
-
-        case "add-assessment":
-            assessmentForm();
-            break;
-
-        case "edit-assessment":
-            assessmentForm(id);
-            break;
-
-        case "ready-assessment": {
-            const item = getRecord("assessments", id);
-
-            item.ready = !item.ready;
-
-            if (item.ready) {
-                item.checklist.forEach(check => check.done = true);
-            }
-
-            state.sessions = state.sessions.filter(
-                session => session.done
-            );
-
-            refresh();
-            break;
-        }
-
-        case "assessment-marking":
-            assessmentMarking(id);
-            break;
-
-        case "generate-plan":
-            generatePlan();
-            break;
-
-        case "complete-session":
-            completeSession(id);
-            break;
-
-        case "timer":
-            setTimer(Number(id));
-
-            if ($("focusCategory")?.value === "Break") {
-                $("focusCategory").value = "Lecture preparation";
-            }
-
-            break;
-
-        case "timer-break":
-            if (!timer.running) {
-                setTimer(Math.max(1, state.settings.breakLength));
-                $("focusCategory").value = "Break";
-            }
-            break;
-
-        case "start-timer":
-            startTimer();
-            break;
-
-        case "reset-timer":
-            resetTimer();
-            break;
-
-        case "finish-timer":
-            finishTimer();
-            break;
-
-        case "custom-timer": {
-            const minutes = Number($("field-customTimer").value);
-
-            if (minutes >= 1 && minutes <= 240) {
-                setTimer(minutes);
-            } else {
-                notify("Enter a duration between 1 and 240 minutes.");
-            }
-
-            break;
-        }
-
-        case "toggle-focus":
-            document.body.classList.toggle("distraction-free");
-            renderPage();
-            break;
-
-        case "export-report":
-            exportReport();
-            break;
-
-        case "delete":
-            deleteRecord(id, extra);
-            break;
-
-        case "clear-data":
-            if (confirm(
-                "Delete all professor workspace data? " +
-                "The student workspace will not be affected."
-            )) {
-                resetTimer();
-                state = structuredClone(defaultState);
-                applySettings();
-                refresh();
-                notify("Professor workspace cleared.");
-            }
-            break;
-    }
-});
-
-document.addEventListener("change", event => {
-    const input = event.target;
-
-    if (!input.dataset.checklist) return;
-
-    const collection = input.dataset.checklist;
-    const item = getRecord(collection, input.dataset.id);
-    const index = Number(input.dataset.index);
-
-    if (!item?.checklist?.[index]) return;
-
-    item.checklist[index].done = input.checked;
-
-    refresh();
-});
-
-// ======================================================
-// INITIALISATION
-// ======================================================
-
-$("editorForm").addEventListener("submit", event => {
-    event.preventDefault();
-
-    const data = Object.fromEntries(
-        new FormData(event.target).entries()
+function render() {
+
+    document.body.classList.toggle(
+        "large",
+        state.settings.large
     );
 
-    const result = formCallback?.(data);
+    document.body.classList.toggle(
+        "contrast",
+        state.settings.contrast
+    );
 
-    if (result !== false) {
-        closeForm();
+    document.body.classList.toggle(
+        "focus-mode",
+        focusMode && page === "Focus Studio"
+    );
+
+    renderNavigation();
+
+    $("pageTitle").textContent = page;
+
+    updateNotificationCount();
+
+    const views = {
+
+        "Overview": overview,
+
+        "Task Manager": taskManager,
+
+        "Assessments": assessments,
+
+        "Smart Planner": planner,
+
+        "Consultations": consultations,
+
+        "Announcements": announcements,
+
+        "Calendar": calendar,
+
+        "Focus Studio": focusStudio,
+
+        "Analytics": analytics,
+
+        "Settings": settings
+    };
+
+    $("content").innerHTML = (views[page] || overview)();
+
+    if ($("prefs")) {
+
+        $("prefs").addEventListener(
+            "submit", savePreferences
+        );
     }
-});
 
-$("closeDialog").addEventListener("click", closeForm);
-$("cancelDialog").addEventListener("click", closeForm);
+    updateClock();
+}
 
-$("notificationButton").addEventListener(
-    "click",
-    showNotifications
+
+/* ==================================================
+   INITIALISE PROFESSOR WORKSPACE
+================================================== */
+
+save();
+
+render();
+
+let knownNotifications = new Set(
+    notifications().map(n => n.id)
 );
 
-$("closeNotifications").addEventListener("click", () => {
-    $("notificationDialog").close();
-});
+setInterval(() => {
 
-$("homeButton").addEventListener("click", () => {
-    navigate("overview");
-});
+    const current = notifications();
 
-applySettings();
-navigate("overview");
+    const newItems = current.filter(
+        n => !knownNotifications.has(n.id) &&
+             !state.readNotifications.includes(n.id)
+    );
+
+    if (newItems.length) {
+
+        notify(
+            newItems.length + " new JiT notification(s)."
+        );
+    }
+
+    knownNotifications = new Set(
+        current.map(n => n.id)
+    );
+
+    updateNotificationCount();
+
+}, 30000);
